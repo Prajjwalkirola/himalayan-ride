@@ -221,22 +221,26 @@ export async function submitBooking(
   const requestHostname =
     new URL(request.url).hostname;
 
-  const isLocalTesting =
-    env.TURNSTILE_SECRET_KEY ===
-      TEST_TURNSTILE_SECRET &&
-    ['localhost', '127.0.0.1'].includes(
-      requestHostname
-    ) &&
-    ['localhost', '127.0.0.1'].includes(
-      env.TURNSTILE_HOSTNAME ?? ''
-    );
+  const allowedHosts = (env.TURNSTILE_HOSTNAME ?? '')
+    .split(',')
+    .map(host => host.trim().toLowerCase())
+    .filter(Boolean);
 
-  // Never accept the known test secret in production.
+  const localHosts = ['localhost', '127.0.0.1'];
+
+  const isTestSecret =
+    env.TURNSTILE_SECRET_KEY === TEST_TURNSTILE_SECRET;
+
+  const isLocalTesting =
+    isTestSecret &&
+    localHosts.includes(requestHostname) &&
+    allowedHosts.some(host => localHosts.includes(host));
 
   if (
-    env.TURNSTILE_SECRET_KEY ===
-      TEST_TURNSTILE_SECRET &&
-    !isLocalTesting
+    !env.TURNSTILE_SECRET_KEY ||
+    allowedHosts.length === 0 ||
+    (isTestSecret && !isLocalTesting) ||
+    (!isTestSecret && !allowedHosts.includes(requestHostname))
   ) {
     return {
       status: 503 as const,
@@ -251,7 +255,6 @@ export async function submitBooking(
   };
 
   try {
-
     const verified = await fetch(
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
       {
@@ -259,7 +262,8 @@ export async function submitBooking(
         body: new URLSearchParams({
           secret: env.TURNSTILE_SECRET_KEY!,
           response: raw.token
-        })
+        }),
+        signal: AbortSignal.timeout(10000)
       }
     );
 
@@ -288,8 +292,7 @@ export async function submitBooking(
     (
       isLocalTesting
         ? result.hostname === 'example.com'
-        : result.hostname ===
-            env.TURNSTILE_HOSTNAME &&
+        : result.hostname === requestHostname &&
           result.action === 'booking'
     );
 
