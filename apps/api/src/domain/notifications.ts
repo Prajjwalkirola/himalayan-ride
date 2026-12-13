@@ -1,5 +1,20 @@
 import { trackingToken } from './customer';
 
+
+import { renderEmail } from './email/layout';
+
+import {
+  LAADLI_BRAND,
+  normalizeEmailEvent,
+  createEmailTemplate
+} from './email/templates';
+
+import { buildMimeMessage } from './email/mime';
+import { EMAIL_LOGO_CID, EMAIL_LOGO_BASE64 } from './email/logo';
+import { base64UrlUtf8, validEmail } from './email/utils';
+
+import type { EmailBooking } from './email/types';
+
 import {
   trackingConfigured,
   validateStoredTracking,
@@ -48,15 +63,7 @@ function retryDelay(attempt: number): number {
 }
 
 function encodeMessage(message: string): string {
-
-  const bytes = new TextEncoder().encode(message);
-
-  return btoa(
-    String.fromCharCode(...bytes)
-  )
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
+  return base64UrlUtf8(message);
 }
 
 function customerSite(env: MailBindings): URL | null {
@@ -510,27 +517,48 @@ export async function deliverCustomerNotifications(
       // Recheck customer information before delivery.
 
       const current = await db.prepare(`
-        SELECT customer_email
+        SELECT
+          b.customer_email,
+          b.customer_name,
+          b.status,
+          b.pickup,
+          b.destination,
+          b.requested_start,
+          b.requested_end,
+          b.passengers,
+          v.display_name AS vehicle_name
 
-        FROM bookings
+        FROM bookings b
 
-        WHERE id = ?
+        LEFT JOIN vehicles v
+          ON v.id = b.vehicle_id
+
+        WHERE b.id = ?
 
           AND (
-            retention_eligible_at IS NULL
-            OR retention_eligible_at > unixepoch()
+            b.retention_eligible_at IS NULL
+            OR b.retention_eligible_at > unixepoch()
           )
       `)
         .bind(row.booking_id)
         .first<{
-          customer_email: string;
+          customer_email: string | null;
+          customer_name: string;
+          status: string;
+          pickup: string;
+          destination: string;
+          requested_start: number;
+          requested_end: number;
+          passengers: number;
+          vehicle_name: string | null;
         }>();
+
+      // Validate customer email.
 
       if (
         !current ||
-        !EMAIL_PATTERN.test(
-          current.customer_email
-        )
+        !current.customer_email ||
+        !validEmail(current.customer_email)
       ) {
 
         await db.prepare(`
@@ -564,7 +592,7 @@ export async function deliverCustomerNotifications(
       // Never send an expired or invalid recovery link.
 
       if (
-        row.event === 'Tracking link requested' &&
+        normalizeEmailEvent(row.event) === 'TRACKING_RECOVERY' &&
         !link
       ) {
 
@@ -590,7 +618,7 @@ export async function deliverCustomerNotifications(
       // ------------------------------------------------
 
       const quotation =
-        row.event === 'Quotation ISSUED'
+        normalizeEmailEvent(row.event) === 'QUOTATION_ISSUED'
 
           ? await db.prepare(`
               SELECT
@@ -619,47 +647,46 @@ export async function deliverCustomerNotifications(
 
           : null;
 
-      const details = quotation
+      const booking: EmailBooking = {
+        reference: row.public_reference,
+        customerName: current.customer_name,
+        customerEmail: current.customer_email,
+        status: current.status,
+        pickup: current.pickup,
+        destination: current.destination,
+        requestedStart: current.requested_start,
+        requestedEnd: current.requested_end,
+        passengers: current.passengers,
+        trackingLink: link,
+        ...(current.vehicle_name ? { vehicle: current.vehicle_name } : {}),
+        ...(quotation ? {
+          totalPaise: quotation.total_paise,
+          ...(quotation.advance_paise !== null ? { advancePaise: quotation.advance_paise } : {}),
+          quotationExpiresAt: quotation.expires_at
+        } : {})
+      };
 
-        ? `\r\nQuoted fare: INR ${
-            (quotation.total_paise / 100).toFixed(2)
-          }. Requested advance: INR ${
-            (
-              (quotation.advance_paise ?? 0) / 100
-            ).toFixed(2)
-          }. Owner confirmation is still required.`
-
-        : '';
-
-      // Normal booking notifications can still be
-      // delivered without an expired tracking link.
-
-      const trackingMessage = link
-
-        ? `View the latest details privately: ${link}\r\n` +
-          `Do not share this link.`
-
-        : `Private tracking access is unavailable. ` +
-          `Please contact Laadli Travels for assistance.`;
-
-      // ------------------------------------------------
-      // Compose customer email
-      // ------------------------------------------------
-
-      const message =
-        `To: ${current.customer_email}\r\n` +
-        `Subject: Laadli Travels - booking update\r\n` +
-        `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
-        `Your booking ${row.public_reference} ` +
-        `has an update: ${row.event}.` +
-        `${details}\r\n\r\n` +
-        `${trackingMessage}\r\n` +
-        `Contact Laadli Travels for assistance.`;
-
-      await sendMessage(
-        env,
-        message
-      );
+      let event = normalizeEmailEvent(row.event);
+      // Avoid sending stale confirmation or quotation instructions.
+      if ((event === 'BOOKING_CONFIRMED' && current.status !== 'CONFIRMED') ||
+          (event === 'QUOTATION_ISSUED' && !quotation) ||
+          (['BOOKING_REQUESTED', 'QUOTATION_ISSUED', 'QUOTATION_ACCEPTED'].includes(event) &&
+           ['CONFIRMED', 'CANCELLED', 'COMPLETED', 'REJECTED', 'EXPIRED'].includes(current.status))) {
+        event = 'BOOKING_UPDATE';
+      }
+      const template = createEmailTemplate(event, booking);
+      const rendered = renderEmail({ ...LAADLI_BRAND, logoCid: EMAIL_LOGO_CID }, booking, template);
+      const message = buildMimeMessage({
+        fromName: LAADLI_BRAND.senderName,
+        fromEmail: LAADLI_BRAND.senderEmail,
+        replyTo: LAADLI_BRAND.replyTo,
+        to: current.customer_email,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        inlineLogo: { cid: EMAIL_LOGO_CID, base64: EMAIL_LOGO_BASE64 }
+      });
+      await sendMessage(env, message);
 
       // ------------------------------------------------
       // Mark successful delivery

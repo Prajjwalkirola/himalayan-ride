@@ -203,17 +203,89 @@ const deliver = () =>
     deliverCustomerNotifications(env)
   ]);
 
-function customerMessage(): string {
-
+// Decode both MIME alternatives independently. Never search encoded bodies
+// for secrets: a negative assertion on Base64 text can pass incorrectly.
+function customerMessage(): { text: string; html: string } {
   const message = messages.find(
-    m => m.includes(
-      'To: traveler@example.test'
-    )
+    m => m.includes('To: traveler@example.test')
   );
-
   expect(message).toBeDefined();
+  const raw = message!.replace(/\r\n/g, '\n');
+  const headerEnd = raw.indexOf('\n\n');
+  expect(headerEnd).toBeGreaterThan(0);
+  const headers = raw.slice(0, headerEnd);
+  expect(headers).toMatch(/Content-Type: multipart\/alternative/i);
+  const boundary = headers.match(/boundary="([^"\n]+)"/i)?.[1];
+  expect(boundary).toBeDefined();
+  const sections = raw.slice(headerEnd + 2).split(`--${boundary}`);
+  expect(sections[sections.length - 1]?.trim()).toBe('--');
+  const parts = sections.slice(1, -1);
+  expect(parts).toHaveLength(2);
 
-  return message!;
+  function decode(part: string, type: string): string {
+    const normalized = part.replace(/^\n/, '');
+    const end = normalized.indexOf('\n\n');
+    expect(end).toBeGreaterThan(0);
+    const partHeaders = normalized.slice(0, end);
+    expect(partHeaders).toContain(`Content-Type: ${type}; charset=UTF-8`);
+    expect(partHeaders).toMatch(/Content-Transfer-Encoding: base64/i);
+    const encoded = normalized.slice(end + 2).replace(/\s/g, '');
+    expect(encoded).toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
+    const decoded = Buffer.from(encoded, 'base64');
+    expect(decoded.toString('base64')).toBe(encoded);
+    return decoded.toString('utf8');
+  }
+
+  const text = decode(parts[0]!, 'text/plain');
+  const relatedPart = parts[1]!.replace(/^\n/, '');
+  const relatedEnd = relatedPart.indexOf('\n\n');
+  expect(relatedEnd).toBeGreaterThan(0);
+  const relatedHeaders = relatedPart.slice(0, relatedEnd);
+  expect(relatedHeaders).toMatch(/Content-Type: multipart\/related/i);
+  const relatedBoundary = relatedHeaders.match(/boundary="([^"\n]+)"/i)?.[1];
+  expect(relatedBoundary).toBeDefined();
+  const nested = relatedPart.slice(relatedEnd + 2).split(`--${relatedBoundary}`);
+  expect(nested[nested.length - 1]?.trim()).toBe('--');
+  expect(nested.slice(1, -1)).toHaveLength(2);
+  const html = decode(nested[1]!, 'text/html');
+  const image = nested[2]!.replace(/^\n/, '');
+  const imageEnd = image.indexOf('\n\n');
+  expect(imageEnd).toBeGreaterThan(0);
+  const imageHeaders = image.slice(0, imageEnd);
+  expect(imageHeaders).toContain('Content-Type: image/png');
+  expect(imageHeaders).toContain('Content-Disposition: inline');
+  expect(imageHeaders).toContain('Content-Transfer-Encoding: base64');
+  const cid = imageHeaders.match(/Content-ID: <([^>]+)>/i)?.[1];
+  expect(cid).toBe('laadli-brand@laadlitravels.pages.dev');
+  expect(html).toContain(`src="cid:${cid}"`);
+  const encodedImage = image.slice(imageEnd + 2).replace(/\s/g, '');
+  const png = Buffer.from(encodedImage, 'base64');
+  expect(png.toString('base64')).toBe(encodedImage);
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect(png.length).toBe(5013);
+  expect(html).toMatch(/<html\b/i);
+  expect(text).toContain('LAADLI TRAVELS');
+  expect(html).toContain('LAADLI TRAVELS');
+  return { text, html };
+}
+
+function expectValidTracking(message: ReturnType<typeof customerMessage>) {
+  const url = new URL('/booking/track', 'https://example.test');
+  url.hash = new URLSearchParams({ reference, token }).toString();
+  expect(message.text).toContain(url.href);
+  expect(message.html).toContain(`href="${url.href.replaceAll('&', '&amp;')}"`);
+  for (const body of [message.text, message.html]) {
+    expect(body).not.toContain(storedHash);
+  }
+}
+
+function expectUnavailableTracking(message: ReturnType<typeof customerMessage>) {
+  for (const body of [message.text, message.html]) {
+    expect(body).toContain('Private booking access is currently unavailable');
+    expect(body).not.toContain('/booking/track');
+    expect(body).not.toContain(token);
+    expect(body).not.toContain(storedHash);
+  }
 }
 
 // ======================================================
@@ -486,22 +558,7 @@ it(
     expect(ownerMessage)
       .not.toContain(storedHash);
 
-    const message = customerMessage();
-
-    expect(message).toContain(
-      'https://example.test/booking/track#'
-    );
-
-    expect(message).toContain(
-      `reference=${reference}`
-    );
-
-    expect(message).toContain(
-      `token=${token}`
-    );
-
-    expect(message)
-      .not.toContain(storedHash);
+    expectValidTracking(customerMessage());
 
   }
 );
@@ -810,17 +867,7 @@ it(
 
     expect(messages).toHaveLength(1);
 
-    const message = customerMessage();
-
-    expect(message).toContain(
-      'Private tracking access is unavailable'
-    );
-
-    expect(message).not.toContain(
-      '/booking/track#'
-    );
-
-    expect(message).not.toContain(token);
+    expectUnavailableTracking(customerMessage());
 
   }
 );
@@ -862,17 +909,7 @@ it(
       attempts: 1
     });
 
-    const message = customerMessage();
-
-    expect(message).toContain(
-      'Private tracking access is unavailable'
-    );
-
-    expect(message).not.toContain(
-      '/booking/track#'
-    );
-
-    expect(message).not.toContain(token);
+    expectUnavailableTracking(customerMessage());
 
   }
 );
@@ -908,17 +945,7 @@ it(
         attempts: 1
       });
 
-      const message = customerMessage();
-
-      expect(message).toContain(
-        'Private tracking access is unavailable'
-      );
-
-      expect(message).not.toContain(
-        '/booking/track#'
-      );
-
-      expect(message).not.toContain(token);
+      expectUnavailableTracking(customerMessage());
 
     } finally {
 
@@ -997,26 +1024,9 @@ it(
     expect(messages).toHaveLength(1);
 
     const message = customerMessage();
-
-    expect(message).toContain(
-      'Tracking link requested'
-    );
-
-    expect(message).toContain(
-      'https://example.test/booking/track#'
-    );
-
-    expect(message).toContain(
-      `reference=${reference}`
-    );
-
-    expect(message).toContain(
-      `token=${token}`
-    );
-
-    expect(message).not.toContain(
-      storedHash
-    );
+    expect(message.text).toContain('Your Private Booking Link');
+    expect(message.html).toContain('Your Private Booking Link');
+    expectValidTracking(message);
 
   }
 );
