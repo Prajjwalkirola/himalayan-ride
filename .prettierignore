@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+apps/api/migrations/
+references/
+.cache/
+dist-worker/
+dist-pages/
+.github/modernize/.runtime/

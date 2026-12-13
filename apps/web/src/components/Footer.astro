@@ -1,0 +1,54 @@
+---
+import { ArrowUpRight, MapPin } from 'lucide-react';
+import { business, services, whatsappLink } from '../config/business';
+import Brand from './Brand.astro';
+---
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <Brand />
+      <p>Private, driver-operated travel in the Kumaon hills and beyond.</p>
+      <p class="footer-location">
+        <MapPin size={16} aria-hidden="true" />
+        {business.location}
+      </p>
+    </div>
+    <nav aria-label="Explore">
+      <h2>Explore</h2>
+      <a href="/vehicle">Our vehicle</a><a href="/routes">Popular routes</a>
+      <a href="/booking">Plan a ride</a><a href="/booking/track"
+        >Track a booking</a
+      >
+    </nav>
+    <nav aria-label="Travel services">
+      <h2>Travel services</h2>
+      {
+        services.map((service) => (
+          <a href={`/services#${service.slug}`}>{service.title}</a>
+        ))
+      }
+    </nav>
+    <nav aria-label="Contact and policies">
+      <h2>Contact &amp; policies</h2>
+      <a href="/contact"
+        >Contact us <ArrowUpRight size={13} aria-hidden="true" /></a
+      >
+      {business.phone && <a href={`tel:${business.phone}`}>{business.phone}</a>}
+      {whatsappLink && <a href={whatsappLink}>WhatsApp</a>}
+      {
+        business.email && (
+          <a href={`mailto:${business.email}`}>{business.email}</a>
+        )
+      }
+      <a href="/privacy">Privacy policy</a><a href="/terms"
+        >Terms and conditions</a
+      >
+      <a href="/cancellation-policy">Cancellation policy</a>
+    </nav>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>© {new Date().getFullYear()} Himalayan Ride</span>
+    <span>Bhimtal, Uttarakhand, India</span>
+  </div>
+</footer>

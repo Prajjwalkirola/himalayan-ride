@@ -1,0 +1,36 @@
+---
+import { CalendarDays } from 'lucide-react';
+import { destinations } from '../../config/business';
+import { BookingDraft } from '../../features/BookingDraft';
+import Page from '../../layouts/Page.astro';
+const routeDestinations = Object.fromEntries(
+  destinations.map(({ slug, name }) => [slug, name]),
+);
+---
+
+<Page
+  title="Plan your ride"
+  description="Enter your trip details for a private ride from the Bhimtal and Nainital area."
+  privatePage
+>
+  <p id="booking-unavailable" class="notice mb-6">
+    Requests are subject to owner review; a request is not a confirmed reservation.
+  </p>
+  <div class="booking-grid">
+    <BookingDraft client:load destinations={routeDestinations} />
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <aside class="prose">
+      <CalendarDays size={29} className="text-forest" aria-hidden="true" />
+      <h2>Trip confirmation</h2>
+      <p>
+        A fare and vehicle reservation are only confirmed by the owner. For
+        other contact options, visit <a href="/contact">Contact us</a>.
+      </p>
+      <p>
+        <a href="/privacy">Privacy policy</a> · <a href="/booking/track"
+          >Track a booking</a
+        >
+      </p>
+    </aside>
+  </div>
+</Page>

@@ -1,0 +1,79 @@
+---
+import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { business } from '../config/business';
+import { publicPath } from '../lib/publicPath';
+
+interface Props {
+  title: string;
+  description: string;
+  privatePage?: boolean;
+  home?: boolean;
+}
+const { title, description, privatePage = false, home = false } = Astro.props;
+const canonical =
+  Astro.site && !privatePage
+    ? new URL(publicPath(Astro.url.pathname), Astro.site)
+    : undefined;
+const businessData =
+  home && canonical
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'LocalBusiness',
+        name: business.name,
+        url: canonical.href,
+        areaServed: ['Bhimtal', 'Nainital', 'Uttarakhand'],
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: 'Bhimtal',
+          addressRegion: 'Uttarakhand',
+          addressCountry: 'IN',
+        },
+        ...(business.phone ? { telephone: business.phone } : {}),
+      }
+    : null;
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#102C43" />
+    <title>{title} | Himalayan Ride</title>
+    <meta name="description" content={description} />
+    {
+      (privatePage || !canonical) && (
+        <meta name="robots" content="noindex,nofollow" />
+      )
+    }
+    {canonical && <link rel="canonical" href={canonical.href} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={`${title} | Himalayan Ride`} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical.href} />}
+    {
+      canonical && (
+        <meta
+          property="og:image"
+          content={new URL('/images/ride-lakeside.webp', canonical).href}
+        />
+      )
+    }
+    {
+      businessData && (
+        <script
+          type="application/ld+json"
+          set:html={JSON.stringify(businessData).replaceAll('<', '\\u003c')}
+        />
+      )
+    }
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Header />
+    <main id="main"><slot /></main>
+    <Footer />
+  </body>
+</html>

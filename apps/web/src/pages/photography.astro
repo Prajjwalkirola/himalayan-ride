@@ -1,0 +1,14 @@
+---
+import Page from '../layouts/Page.astro';
+import PhotographyShowcase from '../components/PhotographyShowcase.astro';
+import { PublicModules } from '../features/BusinessModules';
+---
+<Page title="Wedding, pre-wedding and event photography" description="Plan your photography shoot in Bhimtal, Nainital and the surrounding hills with Himalayan Ride.">
+  <PhotographyShowcase full />
+  <section class="photo-booking" id="photo-booking" aria-labelledby="photo-booking-title">
+    <h2 id="photo-booking-title">Tell us about your occasion</h2>
+    <p>Share your preferred dates, venue and requirements. Availability and pricing are confirmed by the owner.</p>
+    <PublicModules client:load mode="photo" />
+  </section>
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</Page>

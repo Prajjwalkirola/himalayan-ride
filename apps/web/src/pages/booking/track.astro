@@ -1,0 +1,13 @@
+---
+import { CustomerTracking } from '../../features/CustomerTracking';
+import Page from '../../layouts/Page.astro';
+---
+
+<Page
+  title="Track a booking"
+  description="Check how to get an update on a Himalayan Ride booking."
+  privatePage
+  parent={{ label: 'Plan a ride', href: '/booking' }}
+>
+  <CustomerTracking client:load />
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script></Page>

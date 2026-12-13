@@ -1,0 +1,32 @@
+---
+import { ArrowUpRight } from 'lucide-react';
+import { destinations } from '../config/business';
+---
+
+<div class="destination-grid">
+  {
+    destinations.map((place) => (
+      <a class="destination-card" href={`/routes/${place.slug}`}>
+        <img
+          src={`/images/${place.slug}.webp`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          width="640"
+          height="420"
+        />
+        <span class="destination-text">
+          <>
+            <strong>{place.name}</strong>
+            <span>{place.type}</span>
+          </>
+        </span>
+        <ArrowUpRight
+          className="destination-arrow"
+          aria-hidden="true"
+          size={17}
+        />
+      </a>
+    ))
+  }
+</div>

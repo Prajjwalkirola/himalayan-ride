@@ -1,0 +1,15 @@
+---
+import Page from '../../layouts/Page.astro';
+---
+
+<Page
+  title="Booking request status"
+  description="Online booking requests are currently unavailable."
+  privatePage
+  parent={{ label: 'Plan a ride', href: '/booking' }}
+>
+  <p class="notice">No booking request has been submitted from this page.</p>
+  <a href="/booking" class="button button-outline mt-4"
+    >Return to trip details</a
+  >
+</Page>

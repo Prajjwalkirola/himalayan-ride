@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+
+overrides:
+  '@esbuild-kit/core-utils>esbuild': 0.25.12
+  # Remove when the SVG toolchain declares a patched css-what range.
+  'svgo@4.1.0>css-what': 8.1.0
+  'css-select@6.0.0>css-what': 8.1.0
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - workerd

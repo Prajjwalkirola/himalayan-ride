@@ -1,0 +1,22 @@
+{
+  "name": "@himalayan/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "build": "wrangler deploy --dry-run --outdir dist-worker",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.integration.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "wrangler d1 migrations apply DB --local"
+  },
+  "dependencies": {
+    "@himalayan/validation": "workspace:*",
+    "drizzle-orm": "^0.45.1",
+    "hono": "^4.12.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "drizzle-kit": "^0.31.9",
+    "wrangler": "^4.70.0"
+  }
+}

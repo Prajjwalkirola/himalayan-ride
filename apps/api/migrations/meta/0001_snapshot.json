@@ -1,0 +1,1692 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "8f894ab0-a007-48d3-a4d2-93e3616951d9",
+  "prevId": "06d4c01b-66b7-4562-9c75-c6e8a4b3562a",
+  "tables": {
+    "admin_sessions": {
+      "name": "admin_sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_activity_at": {
+          "name": "last_activity_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "admin_sessions_token_hash_unique": {
+          "name": "admin_sessions_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "isUnique": true
+        },
+        "admin_sessions_owner": {
+          "name": "admin_sessions_owner",
+          "columns": [
+            "owner_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "admin_sessions_owner_id_owner_accounts_id_fk": {
+          "name": "admin_sessions_owner_id_owner_accounts_id_fk",
+          "tableFrom": "admin_sessions",
+          "tableTo": "owner_accounts",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "session_digest": {
+          "name": "session_digest",
+          "value": "length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'"
+        },
+        "session_times": {
+          "name": "session_times",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (expires_at IS NULL OR (typeof(expires_at) = 'integer' AND expires_at BETWEEN 0 AND 253402300799)) AND (revoked_at IS NULL OR (typeof(revoked_at) = 'integer' AND revoked_at BETWEEN 0 AND 253402300799)) AND (last_activity_at IS NULL OR (typeof(last_activity_at) = 'integer' AND last_activity_at BETWEEN 0 AND 253402300799)) AND expires_at > created_at AND (revoked_at IS NULL OR revoked_at >= created_at) AND (last_activity_at IS NULL OR last_activity_at >= created_at)"
+        }
+      }
+    },
+    "booking_status_history": {
+      "name": "booking_status_history",
+      "columns": {
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "previous_status": {
+          "name": "previous_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "new_status": {
+          "name": "new_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_category": {
+          "name": "actor_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "booking_status_history_booking_id_bookings_id_fk": {
+          "name": "booking_status_history_booking_id_bookings_id_fk",
+          "tableFrom": "booking_status_history",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "booking_status_history_actor_id_owner_accounts_id_fk": {
+          "name": "booking_status_history_actor_id_owner_accounts_id_fk",
+          "tableFrom": "booking_status_history",
+          "tableTo": "owner_accounts",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "booking_status_history_booking_id_version_pk": {
+          "columns": [
+            "booking_id",
+            "version"
+          ],
+          "name": "booking_status_history_booking_id_version_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "history_states": {
+          "name": "history_states",
+          "value": "(previous_status IS NULL OR (previous_status IN ('PENDING', 'QUOTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED'))) AND new_status IN ('PENDING', 'QUOTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED') AND actor_category IN ('SYSTEM', 'OWNER', 'CUSTOMER')"
+        },
+        "history_time": {
+          "name": "history_time",
+          "value": "typeof(occurred_at) = 'integer' AND occurred_at BETWEEN 0 AND 253402300799"
+        }
+      }
+    },
+    "bookings": {
+      "name": "bookings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "public_reference": {
+          "name": "public_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "customer_name": {
+          "name": "customer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_phone": {
+          "name": "customer_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pickup": {
+          "name": "pickup",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "destination": {
+          "name": "destination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trip_type": {
+          "name": "trip_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "requested_start": {
+          "name": "requested_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "requested_end": {
+          "name": "requested_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "passengers": {
+          "name": "passengers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "special_requirements": {
+          "name": "special_requirements",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "privacy_acknowledged_at": {
+          "name": "privacy_acknowledged_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "privacy_policy_version": {
+          "name": "privacy_policy_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tracking_token_hash": {
+          "name": "tracking_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tracking_expires_at": {
+          "name": "tracking_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "terminal_at": {
+          "name": "terminal_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "retention_eligible_at": {
+          "name": "retention_eligible_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "actor_category": {
+          "name": "actor_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'SYSTEM'"
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "bookings_public_reference_unique": {
+          "name": "bookings_public_reference_unique",
+          "columns": [
+            "public_reference"
+          ],
+          "isUnique": true
+        },
+        "bookings_tracking_token_hash_unique": {
+          "name": "bookings_tracking_token_hash_unique",
+          "columns": [
+            "tracking_token_hash"
+          ],
+          "isUnique": true
+        },
+        "bookings_status_requested": {
+          "name": "bookings_status_requested",
+          "columns": [
+            "status",
+            "requested_start",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "bookings_retention": {
+          "name": "bookings_retention",
+          "columns": [
+            "retention_eligible_at",
+            "id"
+          ],
+          "isUnique": false,
+          "where": "terminal_at IS NOT NULL"
+        }
+      },
+      "foreignKeys": {
+        "bookings_vehicle_id_vehicles_id_fk": {
+          "name": "bookings_vehicle_id_vehicles_id_fk",
+          "tableFrom": "bookings",
+          "tableTo": "vehicles",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bookings_actor_id_owner_accounts_id_fk": {
+          "name": "bookings_actor_id_owner_accounts_id_fk",
+          "tableFrom": "bookings",
+          "tableTo": "owner_accounts",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "booking_enum_values": {
+          "name": "booking_enum_values",
+          "value": "status IN ('PENDING', 'QUOTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED') AND trip_type IN ('ONE_WAY', 'ROUND_TRIP', 'LOCAL_SIGHTSEEING', 'AIRPORT_TRANSFER', 'RAILWAY_TRANSFER', 'CUSTOM_TOUR')"
+        },
+        "booking_passengers": {
+          "name": "booking_passengers",
+          "value": "typeof(passengers) = 'integer' AND passengers BETWEEN 1 AND 999"
+        },
+        "booking_text": {
+          "name": "booking_text",
+          "value": "length(trim(public_reference)) BETWEEN 8 AND 80 AND length(trim(customer_name)) BETWEEN 2 AND 120 AND length(trim(pickup)) BETWEEN 2 AND 160 AND length(trim(destination)) BETWEEN 2 AND 160 AND length(trim(privacy_policy_version)) BETWEEN 1 AND 32 AND (customer_email IS NULL OR (length(trim(customer_email)) BETWEEN 3 AND 254)) AND (special_requirements IS NULL OR (length(trim(special_requirements)) BETWEEN 1 AND 500)) AND (reason IS NULL OR (length(trim(reason)) BETWEEN 1 AND 240))"
+        },
+        "booking_phone": {
+          "name": "booking_phone",
+          "value": "length(customer_phone) BETWEEN 9 AND 16 AND substr(customer_phone, 1, 1) = '+' AND substr(customer_phone, 2, 1) BETWEEN '1' AND '9' AND substr(customer_phone, 2) NOT GLOB '*[^0-9]*'"
+        },
+        "booking_times": {
+          "name": "booking_times",
+          "value": "(requested_start IS NULL OR (typeof(requested_start) = 'integer' AND requested_start BETWEEN 0 AND 253402300799)) AND (requested_end IS NULL OR (typeof(requested_end) = 'integer' AND requested_end BETWEEN 0 AND 253402300799)) AND (privacy_acknowledged_at IS NULL OR (typeof(privacy_acknowledged_at) = 'integer' AND privacy_acknowledged_at BETWEEN 0 AND 253402300799)) AND (created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (updated_at IS NULL OR (typeof(updated_at) = 'integer' AND updated_at BETWEEN 0 AND 253402300799)) AND (terminal_at IS NULL OR (typeof(terminal_at) = 'integer' AND terminal_at BETWEEN 0 AND 253402300799)) AND (retention_eligible_at IS NULL OR (typeof(retention_eligible_at) = 'integer' AND retention_eligible_at BETWEEN 0 AND 253402300799)) AND (tracking_expires_at IS NULL OR (typeof(tracking_expires_at) = 'integer' AND tracking_expires_at BETWEEN 0 AND 253402300799)) AND requested_end > requested_start AND updated_at >= created_at AND privacy_acknowledged_at <= created_at"
+        },
+        "booking_tracking_pair": {
+          "name": "booking_tracking_pair",
+          "value": "(tracking_token_hash IS NULL AND tracking_expires_at IS NULL) OR (tracking_token_hash IS NOT NULL AND tracking_expires_at > created_at AND tracking_expires_at IS NOT NULL AND (length(tracking_token_hash) = 64 AND tracking_token_hash NOT GLOB '*[^0-9a-f]*'))"
+        },
+        "booking_retention_state": {
+          "name": "booking_retention_state",
+          "value": "(status IN ('COMPLETED','REJECTED','CANCELLED','EXPIRED') AND terminal_at IS NOT NULL AND retention_eligible_at IS NOT NULL AND retention_eligible_at > terminal_at AND terminal_at <= updated_at)\n    OR (status NOT IN ('COMPLETED','REJECTED','CANCELLED','EXPIRED') AND terminal_at IS NULL AND retention_eligible_at IS NULL)"
+        },
+        "booking_vehicle_required": {
+          "name": "booking_vehicle_required",
+          "value": "status NOT IN ('CONFIRMED','IN_PROGRESS','COMPLETED') OR vehicle_id IS NOT NULL"
+        },
+        "booking_version": {
+          "name": "booking_version",
+          "value": "typeof(version) = 'integer' AND version BETWEEN 0 AND 9007199254740991"
+        },
+        "booking_actor": {
+          "name": "booking_actor",
+          "value": "actor_category IN ('SYSTEM', 'OWNER', 'CUSTOMER') AND ((actor_category = 'OWNER' AND actor_id IS NOT NULL) OR (actor_category <> 'OWNER' AND actor_id IS NULL))"
+        }
+      }
+    },
+    "business_settings": {
+      "name": "business_settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_name": {
+          "name": "business_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'Himalayan Ride'"
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'Asia/Kolkata'"
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'INR'"
+        },
+        "default_turnaround_minutes": {
+          "name": "default_turnaround_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 60
+        },
+        "retention_days": {
+          "name": "retention_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 365
+        },
+        "booking_approval": {
+          "name": "booking_approval",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'OWNER'"
+        },
+        "pricing_mode": {
+          "name": "pricing_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'QUOTATION'"
+        },
+        "advance_payment_mode": {
+          "name": "advance_payment_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'OFFLINE'"
+        },
+        "public_booking_enabled": {
+          "name": "public_booking_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "configuration_ready": {
+          "name": "configuration_ready",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "single_business": {
+          "name": "single_business",
+          "value": "id = 1"
+        },
+        "business_name_length": {
+          "name": "business_name_length",
+          "value": "length(trim(business_name)) BETWEEN 2 AND 120"
+        },
+        "business_timezone": {
+          "name": "business_timezone",
+          "value": "timezone = 'Asia/Kolkata'"
+        },
+        "business_modes": {
+          "name": "business_modes",
+          "value": "currency = 'INR' AND booking_approval = 'OWNER' AND pricing_mode = 'QUOTATION' AND advance_payment_mode = 'OFFLINE'"
+        },
+        "default_turnaround_range": {
+          "name": "default_turnaround_range",
+          "value": "typeof(default_turnaround_minutes) = 'integer' AND default_turnaround_minutes BETWEEN 0 AND 10080"
+        },
+        "retention_days_range": {
+          "name": "retention_days_range",
+          "value": "typeof(retention_days) = 'integer' AND retention_days BETWEEN 1 AND 36500"
+        },
+        "business_flags": {
+          "name": "business_flags",
+          "value": "public_booking_enabled IN (0, 1) AND configuration_ready IN (0, 1) AND public_booking_enabled <= configuration_ready"
+        },
+        "business_timestamps": {
+          "name": "business_timestamps",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (updated_at IS NULL OR (typeof(updated_at) = 'integer' AND updated_at BETWEEN 0 AND 253402300799)) AND updated_at >= created_at"
+        }
+      }
+    },
+    "idempotency_keys": {
+      "name": "idempotency_keys",
+      "columns": {
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "resource_id": {
+          "name": "resource_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'COMPLETED'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idempotency_expiry": {
+          "name": "idempotency_expiry",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "idempotency_keys_scope_key_hash_pk": {
+          "columns": [
+            "scope",
+            "key_hash"
+          ],
+          "name": "idempotency_keys_scope_key_hash_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idempotency_domain": {
+          "name": "idempotency_domain",
+          "value": "scope IN ('BOOKING','CONFIRMATION') AND state IN ('PROCESSING','COMPLETED')"
+        },
+        "idempotency_digests": {
+          "name": "idempotency_digests",
+          "value": "length(key_hash) = 64 AND key_hash NOT GLOB '*[^0-9a-f]*' AND length(fingerprint) = 64 AND fingerprint NOT GLOB '*[^0-9a-f]*'"
+        },
+        "idempotency_lifetime": {
+          "name": "idempotency_lifetime",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (expires_at IS NULL OR (typeof(expires_at) = 'integer' AND expires_at BETWEEN 0 AND 253402300799)) AND expires_at > created_at"
+        }
+      }
+    },
+    "notification_outbox": {
+      "name": "notification_outbox",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "attempt_count": {
+          "name": "attempt_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "last_attempt_at": {
+          "name": "last_attempt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error_category": {
+          "name": "error_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "notification_outbox_dedupe_key_unique": {
+          "name": "notification_outbox_dedupe_key_unique",
+          "columns": [
+            "dedupe_key"
+          ],
+          "isUnique": true
+        },
+        "outbox_due": {
+          "name": "outbox_due",
+          "columns": [
+            "status",
+            "next_attempt_at",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "notification_outbox_booking_id_bookings_id_fk": {
+          "name": "notification_outbox_booking_id_bookings_id_fk",
+          "tableFrom": "notification_outbox",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "outbox_event": {
+          "name": "outbox_event",
+          "value": "event_type IN ('BOOKING_REQUESTED','BOOKING_CONFIRMED') AND status IN ('PENDING','PROCESSING','SENT','FAILED','DEAD_LETTER')"
+        },
+        "outbox_error_category": {
+          "name": "outbox_error_category",
+          "value": "error_category IS NULL OR error_category IN ('RATE_LIMIT','PROVIDER','NETWORK','CONFIGURATION','UNKNOWN')"
+        },
+        "outbox_times": {
+          "name": "outbox_times",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (next_attempt_at IS NULL OR (typeof(next_attempt_at) = 'integer' AND next_attempt_at BETWEEN 0 AND 253402300799)) AND (last_attempt_at IS NULL OR (typeof(last_attempt_at) = 'integer' AND last_attempt_at BETWEEN 0 AND 253402300799)) AND (completed_at IS NULL OR (typeof(completed_at) = 'integer' AND completed_at BETWEEN 0 AND 253402300799)) AND next_attempt_at >= created_at"
+        },
+        "outbox_attempts": {
+          "name": "outbox_attempts",
+          "value": "typeof(attempt_count) = 'integer' AND attempt_count BETWEEN 0 AND 100"
+        }
+      }
+    },
+    "offline_payment_records": {
+      "name": "offline_payment_records",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "original_receipt_id": {
+          "name": "original_receipt_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "amount_paise": {
+          "name": "amount_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'INR'"
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "offline_payments_booking": {
+          "name": "offline_payments_booking",
+          "columns": [
+            "booking_id",
+            "recorded_at",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "offline_payments_receipt": {
+          "name": "offline_payments_receipt",
+          "columns": [
+            "original_receipt_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "offline_payment_records_booking_id_bookings_id_fk": {
+          "name": "offline_payment_records_booking_id_bookings_id_fk",
+          "tableFrom": "offline_payment_records",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "offline_payment_records_owner_id_owner_accounts_id_fk": {
+          "name": "offline_payment_records_owner_id_owner_accounts_id_fk",
+          "tableFrom": "offline_payment_records",
+          "tableTo": "owner_accounts",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "offline_payment_records_original_receipt_id_offline_payment_records_id_fk": {
+          "name": "offline_payment_records_original_receipt_id_offline_payment_records_id_fk",
+          "tableFrom": "offline_payment_records",
+          "tableTo": "offline_payment_records",
+          "columnsFrom": [
+            "original_receipt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "offline_payment_method": {
+          "name": "offline_payment_method",
+          "value": "kind IN ('RECEIPT', 'REFUND', 'REVERSAL') AND method IN ('CASH', 'UPI', 'BANK_TRANSFER', 'OTHER') AND currency = 'INR'"
+        },
+        "offline_payment_value": {
+          "name": "offline_payment_value",
+          "value": "typeof(amount_paise) = 'integer' AND amount_paise BETWEEN 1 AND 9007199254740991"
+        },
+        "offline_payment_parent": {
+          "name": "offline_payment_parent",
+          "value": "(kind = 'RECEIPT' AND original_receipt_id IS NULL) OR (kind IN ('REFUND','REVERSAL') AND original_receipt_id IS NOT NULL)"
+        },
+        "offline_payment_metadata": {
+          "name": "offline_payment_metadata",
+          "value": "typeof(recorded_at) = 'integer' AND recorded_at BETWEEN 0 AND 253402300799 AND (reference IS NULL OR (length(trim(reference)) BETWEEN 1 AND 40))"
+        }
+      }
+    },
+    "owner_accounts": {
+      "name": "owner_accounts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "login_identifier": {
+          "name": "login_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "external_identity": {
+          "name": "external_identity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "owner_accounts_login_identifier_unique": {
+          "name": "owner_accounts_login_identifier_unique",
+          "columns": [
+            "login_identifier"
+          ],
+          "isUnique": true
+        },
+        "owner_accounts_external_identity_unique": {
+          "name": "owner_accounts_external_identity_unique",
+          "columns": [
+            "external_identity"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "owner_login_normalization": {
+          "name": "owner_login_normalization",
+          "value": "length(trim(login_identifier)) BETWEEN 3 AND 254 AND login_identifier = lower(trim(login_identifier))"
+        },
+        "owner_account_status": {
+          "name": "owner_account_status",
+          "value": "status IN ('PENDING', 'ACTIVE', 'DISABLED')"
+        },
+        "owner_credential_choice": {
+          "name": "owner_credential_choice",
+          "value": "(password_hash IS NULL OR external_identity IS NULL)\n    AND (status <> 'ACTIVE' OR password_hash IS NOT NULL OR external_identity IS NOT NULL)\n    AND (password_hash IS NULL OR (length(trim(password_hash)) BETWEEN 32 AND 512)) AND (external_identity IS NULL OR (length(trim(external_identity)) BETWEEN 3 AND 320))"
+        },
+        "owner_timestamps": {
+          "name": "owner_timestamps",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (updated_at IS NULL OR (typeof(updated_at) = 'integer' AND updated_at BETWEEN 0 AND 253402300799)) AND updated_at >= created_at"
+        }
+      }
+    },
+    "quotations": {
+      "name": "quotations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'INR'"
+        },
+        "base_paise": {
+          "name": "base_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "charges_paise": {
+          "name": "charges_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "discount_paise": {
+          "name": "discount_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "total_paise": {
+          "name": "total_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "advance_paise": {
+          "name": "advance_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'DRAFT'"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "acceptance_kind": {
+          "name": "acceptance_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "accepted_by": {
+          "name": "accepted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "acceptance_reason": {
+          "name": "acceptance_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "superseded_at": {
+          "name": "superseded_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "quotation_booking_revision": {
+          "name": "quotation_booking_revision",
+          "columns": [
+            "booking_id",
+            "revision"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "quotations_booking_id_bookings_id_fk": {
+          "name": "quotations_booking_id_bookings_id_fk",
+          "tableFrom": "quotations",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "quotations_accepted_by_owner_accounts_id_fk": {
+          "name": "quotations_accepted_by_owner_accounts_id_fk",
+          "tableFrom": "quotations",
+          "tableTo": "owner_accounts",
+          "columnsFrom": [
+            "accepted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "quotation_state": {
+          "name": "quotation_state",
+          "value": "status IN ('DRAFT', 'ISSUED', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'SUPERSEDED') AND currency = 'INR'"
+        },
+        "quotation_revision_number": {
+          "name": "quotation_revision_number",
+          "value": "typeof(revision) = 'integer' AND revision BETWEEN 1 AND 9007199254740991"
+        },
+        "quotation_money": {
+          "name": "quotation_money",
+          "value": "typeof(base_paise) = 'integer' AND base_paise BETWEEN 0 AND 9007199254740991 AND typeof(charges_paise) = 'integer' AND charges_paise BETWEEN 0 AND 9007199254740991 AND typeof(discount_paise) = 'integer' AND discount_paise BETWEEN 0 AND 9007199254740991 AND typeof(total_paise) = 'integer' AND total_paise BETWEEN 0 AND 9007199254740991 AND (advance_paise IS NULL OR (typeof(advance_paise) = 'integer' AND advance_paise BETWEEN 0 AND 9007199254740991 AND advance_paise <= total_paise)) AND total_paise = base_paise + charges_paise - discount_paise"
+        },
+        "quotation_times": {
+          "name": "quotation_times",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (expires_at IS NULL OR (typeof(expires_at) = 'integer' AND expires_at BETWEEN 0 AND 253402300799)) AND (accepted_at IS NULL OR (typeof(accepted_at) = 'integer' AND accepted_at BETWEEN 0 AND 253402300799)) AND (superseded_at IS NULL OR (typeof(superseded_at) = 'integer' AND superseded_at BETWEEN 0 AND 253402300799)) AND expires_at > created_at AND (accepted_at IS NULL OR accepted_at BETWEEN created_at AND expires_at - 1) AND (superseded_at IS NULL OR superseded_at >= coalesce(accepted_at, created_at)) AND ((status = 'SUPERSEDED') = (superseded_at IS NOT NULL))"
+        },
+        "quotation_acceptance": {
+          "name": "quotation_acceptance",
+          "value": "(accepted_at IS NULL AND acceptance_kind IS NULL AND accepted_by IS NULL AND acceptance_reason IS NULL AND status <> 'ACCEPTED')\n    OR (accepted_at IS NOT NULL AND status IN ('ACCEPTED','SUPERSEDED','EXPIRED') AND acceptance_kind IS NOT NULL\n      AND ((acceptance_kind = 'CUSTOMER' AND accepted_by IS NULL AND acceptance_reason IS NULL)\n        OR (acceptance_kind = 'OWNER' AND accepted_by IS NOT NULL AND acceptance_reason IS NOT NULL AND length(trim(acceptance_reason)) BETWEEN 1 AND 240)))"
+        }
+      }
+    },
+    "vehicle_reservations": {
+      "name": "vehicle_reservations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "booking_version": {
+          "name": "booking_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quotation_id": {
+          "name": "quotation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ACTIVE'"
+        },
+        "occupied_start": {
+          "name": "occupied_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "service_end": {
+          "name": "service_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occupied_end": {
+          "name": "occupied_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reposition_minutes": {
+          "name": "reposition_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turnaround_minutes": {
+          "name": "turnaround_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "passengers": {
+          "name": "passengers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "released_at": {
+          "name": "released_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicle_reservations_booking_id_unique": {
+          "name": "vehicle_reservations_booking_id_unique",
+          "columns": [
+            "booking_id"
+          ],
+          "isUnique": true
+        },
+        "vehicle_active_occupancy": {
+          "name": "vehicle_active_occupancy",
+          "columns": [
+            "vehicle_id",
+            "occupied_end",
+            "occupied_start"
+          ],
+          "isUnique": false,
+          "where": "status = 'ACTIVE'"
+        }
+      },
+      "foreignKeys": {
+        "vehicle_reservations_vehicle_id_vehicles_id_fk": {
+          "name": "vehicle_reservations_vehicle_id_vehicles_id_fk",
+          "tableFrom": "vehicle_reservations",
+          "tableTo": "vehicles",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vehicle_reservations_booking_id_bookings_id_fk": {
+          "name": "vehicle_reservations_booking_id_bookings_id_fk",
+          "tableFrom": "vehicle_reservations",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vehicle_reservations_quotation_id_quotations_id_fk": {
+          "name": "vehicle_reservations_quotation_id_quotations_id_fk",
+          "tableFrom": "vehicle_reservations",
+          "tableTo": "quotations",
+          "columnsFrom": [
+            "quotation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vehicle_reservations_owner_id_owner_accounts_id_fk": {
+          "name": "vehicle_reservations_owner_id_owner_accounts_id_fk",
+          "tableFrom": "vehicle_reservations",
+          "tableTo": "owner_accounts",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reservation_modes": {
+          "name": "reservation_modes",
+          "value": "category IN ('WEBSITE', 'PHONE', 'WHATSAPP', 'MAINTENANCE', 'OWNER_BLOCK') AND status IN ('ACTIVE','RELEASED')"
+        },
+        "reservation_interval": {
+          "name": "reservation_interval",
+          "value": "(occupied_start IS NULL OR (typeof(occupied_start) = 'integer' AND occupied_start BETWEEN 0 AND 253402300799)) AND (service_end IS NULL OR (typeof(service_end) = 'integer' AND service_end BETWEEN 0 AND 253402300799)) AND (occupied_end IS NULL OR (typeof(occupied_end) = 'integer' AND occupied_end BETWEEN 0 AND 253402300799)) AND (created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (released_at IS NULL OR (typeof(released_at) = 'integer' AND released_at BETWEEN 0 AND 253402300799)) AND service_end > occupied_start AND occupied_end = service_end + 60 * (reposition_minutes + turnaround_minutes)"
+        },
+        "reservation_duration_inputs": {
+          "name": "reservation_duration_inputs",
+          "value": "typeof(reposition_minutes) = 'integer' AND reposition_minutes BETWEEN 0 AND 10080 AND typeof(turnaround_minutes) = 'integer' AND turnaround_minutes BETWEEN 0 AND 10080"
+        },
+        "reservation_category_fields": {
+          "name": "reservation_category_fields",
+          "value": "((category IN ('WEBSITE', 'PHONE', 'WHATSAPP')) AND passengers IS NOT NULL AND typeof(passengers) = 'integer' AND passengers BETWEEN 1 AND 999)\n    OR (category IN ('MAINTENANCE','OWNER_BLOCK') AND passengers IS NULL AND reposition_minutes = 0 AND turnaround_minutes = 0 AND booking_id IS NULL)"
+        },
+        "reservation_booking_link": {
+          "name": "reservation_booking_link",
+          "value": "(booking_id IS NULL AND booking_version IS NULL AND quotation_id IS NULL AND category <> 'WEBSITE')\n    OR (booking_id IS NOT NULL AND quotation_id IS NOT NULL AND typeof(booking_version) = 'integer' AND booking_version BETWEEN 0 AND 9007199254740991 AND (category IN ('WEBSITE', 'PHONE', 'WHATSAPP')))"
+        },
+        "reservation_release_state": {
+          "name": "reservation_release_state",
+          "value": "(status = 'ACTIVE' AND released_at IS NULL) OR (status = 'RELEASED' AND released_at IS NOT NULL AND released_at >= created_at)"
+        }
+      }
+    },
+    "vehicles": {
+      "name": "vehicles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "manufacturer": {
+          "name": "manufacturer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model_year": {
+          "name": "model_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "registered_seats": {
+          "name": "registered_seats",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "passenger_capacity": {
+          "name": "passenger_capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "capacity_status": {
+          "name": "capacity_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'UNKNOWN'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'DRAFT'"
+        },
+        "turnaround_minutes": {
+          "name": "turnaround_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "public_description": {
+          "name": "public_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicle_names": {
+          "name": "vehicle_names",
+          "value": "length(trim(display_name)) BETWEEN 2 AND 120 AND length(trim(model)) BETWEEN 2 AND 100"
+        },
+        "vehicle_metadata": {
+          "name": "vehicle_metadata",
+          "value": "(manufacturer IS NULL OR (length(trim(manufacturer)) BETWEEN 1 AND 100)) AND (public_description IS NULL OR (length(trim(public_description)) BETWEEN 1 AND 1000)) AND (model_year IS NULL OR (typeof(model_year) = 'integer' AND model_year BETWEEN 1886 AND 9999))"
+        },
+        "vehicle_status": {
+          "name": "vehicle_status",
+          "value": "status IN ('DRAFT', 'ACTIVE', 'INACTIVE', 'MAINTENANCE', 'RETIRED')"
+        },
+        "vehicle_capacity_status": {
+          "name": "vehicle_capacity_status",
+          "value": "capacity_status IN ('UNKNOWN', 'UNVERIFIED', 'VERIFIED')"
+        },
+        "vehicle_capacity": {
+          "name": "vehicle_capacity",
+          "value": "(capacity_status = 'UNKNOWN' AND registered_seats IS NULL AND passenger_capacity IS NULL)\n    OR (capacity_status <> 'UNKNOWN' AND registered_seats IS NOT NULL AND passenger_capacity IS NOT NULL\n      AND typeof(registered_seats) = 'integer' AND typeof(passenger_capacity) = 'integer'\n      AND passenger_capacity >= 1 AND registered_seats > passenger_capacity\n      AND (capacity_status <> 'VERIFIED' OR (manufacturer IS NOT NULL AND registered_seats = passenger_capacity + 1 AND passenger_capacity <= 999)))"
+        },
+        "vehicle_turnaround": {
+          "name": "vehicle_turnaround",
+          "value": "turnaround_minutes IS NULL OR (typeof(turnaround_minutes) = 'integer' AND turnaround_minutes BETWEEN 0 AND 10080)"
+        },
+        "vehicle_timestamps": {
+          "name": "vehicle_timestamps",
+          "value": "(created_at IS NULL OR (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 253402300799)) AND (updated_at IS NULL OR (typeof(updated_at) = 'integer' AND updated_at BETWEEN 0 AND 253402300799)) AND updated_at >= created_at"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -1,0 +1,9 @@
+# Himalayan Ride — configured booking and owner actions update
+
+Not production-certified. This supersedes the earlier read-only checkpoint instructions. Preserve your private .env, .dev.vars and wrangler.deploy.jsonc locally. Add PUBLIC_TURNSTILE_SITE_KEY to web .env and TURNSTILE_SECRET_KEY, TURNSTILE_HOSTNAME, OWNER_ACCESS_TOKEN to API .dev.vars; generate a 64-character random hex token with Node crypto. Existing Gmail variables remain required. Do not commit secrets. Local and production Turnstile credentials must match their respective hostnames.
+
+From root: pnpm install --frozen-lockfile; pnpm db:migrate. Then from apps/api run:
+
+    pnpm exec wrangler d1 execute DB --local --file ../../scripts/configure-business.sql
+
+This creates the confirmed six-passenger Innova (seven seats including driver), a single owner record, and enables both booking flags. It does not overwrite existing conflicting records. Return to root and run pnpm typecheck, pnpm test, pnpm test:integration, pnpm build, pnpm test:e2e, then pnpm dev. Old tests asserting disabled routes may fail and require review. Open /admin and enter the private token. Quote in INR, communicate the quotation offline, record customer acceptance and repositioning minutes before confirming. No online payment is collected. Quotation expires after 24 hours. The owner token is held in React memory, not a full session system. Do not expose it. Owner action failures can leave a draft or accepted quotation; inspect before retrying. No customer tracking, inquiry endpoint, complete block management UI, or retention deletion has been completed. The backend block action is not exposed in the UI. No production database was modified. Gmail delivery and Turnstile have not been tested live. Full build/typecheck/test unavailable here due to missing dependencies and pnpm. SQLite migration and seed were tested locally; syntax checks are not full type checks. Do not launch before verification.

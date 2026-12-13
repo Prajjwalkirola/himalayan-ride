@@ -1,0 +1,50 @@
+---
+import { ArrowRight } from 'lucide-react';
+import { destinations } from '../../config/business';
+import Page from '../../layouts/Page.astro';
+
+export function getStaticPaths() {
+  return destinations.map((place) => ({
+    params: { slug: place.slug },
+    props: { place },
+  }));
+}
+
+const { place } = Astro.props;
+---
+
+<Page
+  title={`${place.name} private rides`}
+  description={place.description}
+  parent={{ label: 'Popular routes', href: '/routes' }}
+>
+  <div class="route-detail">
+    <figure class="route-image">
+      <img
+        src={`/images/${place.slug}-wide.webp`}
+        srcset={`/images/${place.slug}.webp 640w, /images/${place.slug}-wide.webp 1140w`}
+        sizes="(max-width: 760px) 94vw, 52vw"
+        width="1140"
+        height="630"
+        alt={place.alt}
+        decoding="async"
+      />
+      <figcaption>
+        <a href={place.source}>Original photograph</a> by {place.author} · <a
+          href={place.licenseUrl}>{place.license}</a
+        > · cropped and resized.
+      </figcaption>
+    </figure>
+    <section class="prose">
+      <h2>Plan your {place.name} trip</h2>
+      <p>
+        Choose a pickup point, travel date, number of passengers and preferred
+        stops. The owner confirms routing, availability and a fare before a trip
+        is reserved.
+      </p>
+      <a class="button button-gold" href={`/booking?route=${place.slug}`}
+        >Plan a ride <ArrowRight size={18} aria-hidden="true" /></a
+      >
+    </section>
+  </div>
+</Page>

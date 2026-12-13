@@ -1,0 +1,36 @@
+---
+import { ChevronRight } from 'lucide-react';
+import Layout from './Layout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  privatePage?: boolean;
+  parent?: { label: string; href: string };
+}
+const { title, description, privatePage = false, parent } = Astro.props;
+---
+
+<Layout {title} {description} {privatePage}>
+  <header class="page-heading">
+    <div class="wrap">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a><ChevronRight size={14} aria-hidden="true" />
+        {
+          parent && (
+            <>
+              <>
+                <a href={parent.href}>{parent.label}</a>
+                <ChevronRight size={14} aria-hidden="true" />
+              </>
+            </>
+          )
+        }
+        <span aria-current="page">{title}</span>
+      </nav>
+      <h1>{title}</h1>
+      <p>{description}</p>
+    </div>
+  </header>
+  <div class="wrap page-body"><slot /></div>
+</Layout>

@@ -1,0 +1,62 @@
+---
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import Page from '../layouts/Page.astro';
+import { business, whatsappLink } from '../config/business';
+---
+
+<Page
+  title="Contact Himalayan Ride"
+  description="Find contact options for private car rental and travel in the Bhimtal and Nainital area."
+>
+  <div class="prose">
+    <h2>Contact details</h2>
+    <p class="flex items-center gap-2">
+      <MapPin size={19} aria-hidden="true" />
+      {business.location}
+    </p>
+    {
+      business.phone && (
+        <p>
+          <a
+            class="inline-flex items-center gap-2"
+            href={`tel:${business.phone}`}
+          >
+            <Phone size={18} aria-hidden="true" />
+            {business.phone}
+          </a>
+        </p>
+      )
+    }
+    {
+      whatsappLink && (
+        <p>
+          <a class="inline-flex items-center gap-2" href={whatsappLink}>
+            <MessageCircle size={18} aria-hidden="true" />
+            Message us on WhatsApp
+          </a>
+        </p>
+      )
+    }
+    {
+      business.email && (
+        <p>
+          <a
+            class="inline-flex items-center gap-2 break-all"
+            href={`mailto:${business.email}`}
+          >
+            <Mail size={18} aria-hidden="true" />
+            {business.email}
+          </a>
+        </p>
+      )
+    }
+    {
+      !business.phone && !whatsappLink && !business.email && (
+        <p class="notice">
+          Direct contact details will appear here once available.
+        </p>
+      )
+    }
+    <p><a class="button button-gold" href="/inquiry">Send an online inquiry</a></p>
+  </div>
+</Page>

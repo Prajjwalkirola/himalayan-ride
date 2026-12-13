@@ -1,0 +1,80 @@
+---
+import { MapPin, Menu, MessageCircle, Phone } from 'lucide-react';
+import { business, navigation, whatsappLink } from '../config/business';
+import { publicPath } from '../lib/publicPath';
+import Brand from './Brand.astro';
+
+const path = publicPath(Astro.url.pathname);
+const active = (link: string) =>
+  path === link || (link !== '/' && path.startsWith(`${link}/`));
+---
+
+<header class="site-header">
+  <div class="wrap masthead">
+    <Brand />
+    <span class="mast-location"
+      ><MapPin size={17} aria-hidden="true" /> {business.location}</span
+    >
+    <div class="mast-contact">
+      {
+        business.phone && (
+          <a
+            class="button button-outline button-small"
+            href={`tel:${business.phone}`}
+          >
+            <Phone size={16} aria-hidden="true" /> {business.phone}
+          </a>
+        )
+      }
+      {
+        whatsappLink ? (
+          <a class="button button-green button-small" href={whatsappLink}>
+            <MessageCircle size={17} aria-hidden="true" /> WhatsApp
+          </a>
+        ) : (
+          <a class="button button-outline button-small" href="/contact">
+            <Phone size={15} aria-hidden="true" /> Contact us
+          </a>
+        )
+      }
+    </div>
+    <details class="mobile-menu">
+      <summary aria-label="Main menu"
+        ><Menu size={22} aria-hidden="true" /><span>Menu</span></summary
+      >
+      <nav aria-label="Mobile navigation">
+        {
+          navigation.map(([label, link]) => (
+            <a href={link} aria-current={active(link) ? 'page' : undefined}>
+              {label}
+            </a>
+          ))
+        }
+      </nav>
+    </details>
+  </div>
+  <nav class="desktop-menu" aria-label="Main navigation">
+    <div class="wrap nav-inner">
+      {
+        navigation.map(([label, link]) => (
+          <a href={link} aria-current={active(link) ? 'page' : undefined}>
+            {label}
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+</header>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.mobile-menu');
+  menu?.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a'))
+      menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu?.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
+  });
+</script>

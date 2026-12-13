@@ -1,0 +1,131 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "06d4c01b-66b7-4562-9c75-c6e8a4b3562a",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "business_settings": {
+      "name": "business_settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'Asia/Kolkata'"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "single_business": {
+          "name": "single_business",
+          "value": "\"business_settings\".\"id\" = 1"
+        },
+        "business_timezone": {
+          "name": "business_timezone",
+          "value": "\"business_settings\".\"timezone\" = 'Asia/Kolkata'"
+        }
+      }
+    },
+    "vehicles": {
+      "name": "vehicles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "registered_seats": {
+          "name": "registered_seats",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "passenger_capacity": {
+          "name": "passenger_capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "active": {
+          "name": "active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "model_length": {
+          "name": "model_length",
+          "value": "length(trim(\"vehicles\".\"model\")) between 2 and 100"
+        },
+        "whole_seats": {
+          "name": "whole_seats",
+          "value": "typeof(\"vehicles\".\"registered_seats\") = 'integer' and typeof(\"vehicles\".\"passenger_capacity\") = 'integer'"
+        },
+        "driver_seat_excluded": {
+          "name": "driver_seat_excluded",
+          "value": "\"vehicles\".\"passenger_capacity\" >= 1 and \"vehicles\".\"registered_seats\" > \"vehicles\".\"passenger_capacity\""
+        },
+        "vehicle_active_boolean": {
+          "name": "vehicle_active_boolean",
+          "value": "\"vehicles\".\"active\" in (0, 1)"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

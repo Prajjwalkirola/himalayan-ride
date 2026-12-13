@@ -1,0 +1,15 @@
+ALTER TABLE tour_packages ADD COLUMN pickup TEXT NOT NULL DEFAULT '';
+ALTER TABLE tour_packages ADD COLUMN hours INTEGER NOT NULL DEFAULT 0 CHECK(hours BETWEEN 0 AND 720);
+ALTER TABLE tour_packages ADD COLUMN auto_quote INTEGER NOT NULL DEFAULT 0 CHECK(auto_quote IN(0,1));
+ALTER TABLE tour_packages ADD COLUMN advance_paise INTEGER NOT NULL DEFAULT 0 CHECK(advance_paise>=0);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-nainital','Nainital local sightseeing','Owner to specify inclusions and pickup.','8 hours',0,8);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-bhimtal','Bhimtal, Sattal and Naukuchiatal','Owner to specify inclusions and pickup.','8 hours',0,8);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-kainchi','Kainchi Dham Darshan','Owner to specify inclusions and pickup.','4 hours',0,4);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-mukteshwar','Mukteshwar sightseeing','Owner to specify inclusions and pickup.','10 hours',0,10);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-ranikhet','Ranikhet sightseeing','Owner to specify inclusions and pickup.','10 hours',0,10);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-corbett','Jim Corbett getaway','Owner to specify inclusions and pickup.','48 hours',0,48);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-almora','Almora and Kasar Devi','Owner to specify inclusions and pickup.','48 hours',0,48);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-kausani','Kausani Himalayan tour','Owner to specify inclusions and pickup.','72 hours',0,72);
+INSERT OR IGNORE INTO tour_packages(id,title,description,duration,published,hours) VALUES('starter-kumaon','Complete Kumaon tour','Owner to specify inclusions and pickup.','120 hours',0,120);
+DROP TRIGGER customer_booking_updated;
+CREATE TRIGGER customer_booking_updated AFTER UPDATE OF status ON bookings WHEN NEW.status<>OLD.status AND NEW.status<>'QUOTED' AND NEW.customer_email IS NOT NULL BEGIN INSERT INTO customer_outbox(id,booking_id,event) VALUES(lower(hex(randomblob(16))),NEW.id,NEW.status); END;

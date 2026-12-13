@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "himalayan-ride",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-01-01",
+  "env": {
+    "preview": {
+      "services": [
+        { "binding": "API", "service": "himalayan-ride-api-preview" },
+      ],
+    },
+    "production": {
+      "services": [
+        { "binding": "API", "service": "himalayan-ride-api-production" },
+      ],
+    },
+  },
+}

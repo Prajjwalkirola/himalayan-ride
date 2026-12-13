@@ -1,0 +1,123 @@
+---
+import { ArrowRight, CalendarDays, MapPin, UserRound } from 'lucide-react';
+---
+
+<section
+  class="wrap quick-wrap"
+  id="quick-booking"
+  aria-labelledby="quick-booking-title"
+>
+  <div class="quick-panel">
+    <div class="quick-intro">
+      <h2 id="quick-booking-title">Book your ride</h2>
+      <p>Start with your trip details.</p>
+    </div>
+    <div class="quick-controls">
+      <div data-quick-fallback>
+        <a class="button button-gold" href="/booking">Open trip planner</a>
+      </div>
+      <form
+        class="quick-form"
+        action="/booking"
+        method="get"
+        data-quick-booking
+        hidden
+      >
+        <label for="quick-pickup"
+          ><MapPin size={17} aria-hidden="true" /><span>Pickup location</span>
+          <input
+            id="quick-pickup"
+            placeholder="e.g. Bhimtal"
+            required
+            minlength="2"
+            maxlength="120"
+            autocomplete="off"
+          />
+        </label>
+        <label for="quick-destination"
+          ><MapPin size={17} aria-hidden="true" /><span>Destination</span>
+          <input
+            id="quick-destination"
+            placeholder="e.g. Nainital"
+            required
+            minlength="2"
+            maxlength="120"
+            autocomplete="off"
+          />
+        </label>
+        <label for="quick-date"
+          ><CalendarDays size={17} aria-hidden="true" /><span>Travel date</span>
+          <input id="quick-date" type="date" required />
+        </label>
+        <label for="quick-passengers"
+          ><UserRound size={17} aria-hidden="true" /><span>Passengers</span>
+          <input
+            id="quick-passengers"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="999"
+            step="1"
+            placeholder="Travellers"
+            required
+          />
+        </label>
+        <button class="button button-gold" type="submit">
+          Review trip <ArrowRight size={18} aria-hidden="true" />
+        </button>
+        <p class="quick-error" role="alert" data-quick-error hidden></p>
+      </form>
+    </div>
+  </div>
+</section>
+<script>
+  import {
+    businessDate,
+    tripDraftKey,
+    tripDraftSchema,
+  } from '@himalayan/validation';
+
+  const form = document.querySelector<HTMLFormElement>('[data-quick-booking]');
+  const fallback = document.querySelector<HTMLElement>('[data-quick-fallback]');
+  const date = document.querySelector<HTMLInputElement>('#quick-date');
+  if (date) date.min = businessDate();
+  if (form) {
+    if (fallback) fallback.hidden = true;
+    form.hidden = false;
+  }
+
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const read = (id: string) =>
+      document.querySelector<HTMLInputElement>(`#quick-${id}`)?.value ?? '';
+    const result = tripDraftSchema.safeParse({
+      pickup: read('pickup'),
+      destination: read('destination'),
+      date: read('date'),
+      passengers: read('passengers'),
+    });
+    const notice =
+      form.querySelector<HTMLParagraphElement>('[data-quick-error]');
+    if (!notice) return;
+
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      const field = issue?.path[0];
+      notice.textContent = issue?.message ?? 'Check your trip details.';
+      notice.hidden = false;
+      if (typeof field === 'string')
+        document.getElementById(`quick-${field}`)?.focus();
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(tripDraftKey, JSON.stringify(result.data));
+    } catch {
+      notice.textContent = 'Your browser could not carry over these details.';
+      notice.hidden = false;
+      if (fallback) fallback.hidden = false;
+      return;
+    }
+    window.location.assign(form.action);
+  });
+</script>

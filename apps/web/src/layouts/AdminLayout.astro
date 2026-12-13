@@ -1,0 +1,24 @@
+---
+import '../styles/global.css';
+import Brand from '../components/Brand.astro';
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>{title} | Himalayan Ride owner workspace</title>
+  </head>
+  <body>
+    <main class="admin-shell">
+      <Brand />
+      <h1>{title}</h1>
+      <slot />
+    </main>
+  </body>
+</html>

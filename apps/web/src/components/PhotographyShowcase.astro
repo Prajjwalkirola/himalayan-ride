@@ -1,0 +1,41 @@
+
+---
+import { PublicPortfolio } from '../features/PublicPortfolio';
+
+interface Props {
+  full?: boolean;
+}
+
+const { full = false } = Astro.props;
+---
+
+<section
+  class="photo-showcase"
+  aria-labelledby="photo-showcase-title"
+>
+  <div class="photo-intro">
+    <p class="eyebrow">
+      Himalayan Ride Photography
+    </p>
+
+    <h2 id="photo-showcase-title">
+      Capturing moments. Creating memories.
+    </h2>
+
+    <p>
+      Plan wedding, pre-wedding and event photography
+      in Bhimtal, Nainital and the surrounding hills.
+    </p>
+  </div>
+
+  <PublicPortfolio full={full} client:load />
+
+  <a
+    class="button button-gold"
+    href={full ? '#photo-booking' : '/photography'}
+  >
+    {full
+      ? 'Request a photography shoot'
+      : 'Explore photography services'}
+  </a>
+</section>
