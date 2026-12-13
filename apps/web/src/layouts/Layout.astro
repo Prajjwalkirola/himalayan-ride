@@ -22,6 +22,7 @@ const businessData =
         '@context': 'https://schema.org',
         '@type': 'LocalBusiness',
         name: business.name,
+        logo: new URL('/images/logo.webp', canonical).href,
         url: canonical.href,
         areaServed: ['Bhimtal', 'Nainital', 'Uttarakhand'],
         address: {
@@ -38,10 +39,11 @@ const businessData =
 <!doctype html>
 <html lang="en-IN">
   <head>
+    <link rel="icon" type="image/webp" href="/images/logo.webp" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#102C43" />
-    <title>{title} | Himalayan Ride</title>
+    <title>{title} | Laadli Travels</title>
     <meta name="description" content={description} />
     {
       (privatePage || !canonical) && (
@@ -50,7 +52,7 @@ const businessData =
     }
     {canonical && <link rel="canonical" href={canonical.href} />}
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={`${title} | Himalayan Ride`} />
+    <meta property="og:title" content={`${title} | Laadli Travels`} />
     <meta property="og:description" content={description} />
     {canonical && <meta property="og:url" content={canonical.href} />}
     {

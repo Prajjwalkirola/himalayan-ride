@@ -300,7 +300,7 @@ test('the visible brand wording is also the home link name', async ({
 
   await expect(
     page.getByRole('link', {
-      name: 'Himalayan Ride Car Rental & Travel Services',
+      name: 'Laadli Travels Car Rental & Travel Services',
     }),
   ).toHaveCount(2);
 

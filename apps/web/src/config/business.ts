@@ -4,7 +4,7 @@ const whatsapp = import.meta.env.PUBLIC_BUSINESS_WHATSAPP?.trim();
 const email = import.meta.env.PUBLIC_BUSINESS_EMAIL?.trim();
 
 export const business = {
-  name: 'Himalayan Ride',
+  name: 'Laadli Travels',
   location: 'Bhimtal / Nainital, Uttarakhand',
   vehicle: 'Toyota Innova Crysta',
   phone: phone && indianNumber.test(phone) ? phone : null,
@@ -13,8 +13,11 @@ export const business = {
     email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email) ? email : null,
 } as const;
 
+export const whatsappMessage =
+  'Hello Laadli Travels! I would like to inquire about your travel and car rental services. Please share more details.';
+
 export const whatsappLink = business.whatsapp
-  ? `https://wa.me/${business.whatsapp.slice(1)}`
+  ? `https://wa.me/${business.whatsapp.slice(1)}?text=${encodeURIComponent(whatsappMessage)}`
   : null;
 
 export const navigation = [
@@ -143,11 +146,11 @@ export const destinations = [
 export const faq = [
   [
     'How do I book a ride?',
-    'Start with pickup, destination, date and passenger count. Online booking is currently unavailable.',
+    'Submit your pickup, destination, travel dates and passenger count through our online booking form. The owner will review your request and contact you.',
   ],
   [
     'How is vehicle availability confirmed?',
-    'A ride is reserved only when the owner confirms it. The current site does not provide a live availability result.',
+    'Submit your preferred travel dates to request availability. Your reservation is confirmed only after owner approval.',
   ],
   [
     'How do I get a fare quotation?',
@@ -167,7 +170,7 @@ export const faq = [
   ],
   [
     'How many passengers can travel?',
-    'Confirm the passenger limit and luggage space with the owner. Passenger capacity excludes the driver.',
+    'Our Toyota Innova Crysta accommodates up to 6 passengers, excluding the driver. Please confirm luggage requirements with the owner.',
   ],
   [
     'Are outstation trips available?',

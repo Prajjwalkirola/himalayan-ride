@@ -419,7 +419,7 @@ export async function submitBooking(
     return {
       status: 409 as const,
       error:
-        'Tracking access is unavailable. Contact Himalayan Ride for assistance.'
+        'Tracking access is unavailable. Contact Laadli Travels for assistance.'
     };
   }
 

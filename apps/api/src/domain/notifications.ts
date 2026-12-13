@@ -274,7 +274,7 @@ export async function deliverNotifications(
 
       const message =
         `To: ${recipient}\r\n` +
-        `Subject: Himalayan Ride booking update\r\n` +
+        `Subject: Laadli Travels booking update\r\n` +
         `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
         `${row.event_type}. ` +
         `Open your owner dashboard to review the booking. ` +
@@ -640,7 +640,7 @@ export async function deliverCustomerNotifications(
           `Do not share this link.`
 
         : `Private tracking access is unavailable. ` +
-          `Please contact Himalayan Ride for assistance.`;
+          `Please contact Laadli Travels for assistance.`;
 
       // ------------------------------------------------
       // Compose customer email
@@ -648,13 +648,13 @@ export async function deliverCustomerNotifications(
 
       const message =
         `To: ${current.customer_email}\r\n` +
-        `Subject: Himalayan Ride - booking update\r\n` +
+        `Subject: Laadli Travels - booking update\r\n` +
         `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
         `Your booking ${row.public_reference} ` +
         `has an update: ${row.event}.` +
         `${details}\r\n\r\n` +
         `${trackingMessage}\r\n` +
-        `Contact Himalayan Ride for assistance.`;
+        `Contact Laadli Travels for assistance.`;
 
       await sendMessage(
         env,
