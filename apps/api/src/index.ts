@@ -1,3 +1,4 @@
+import { published, editor, savePromotions } from './domain/promotions';
 import portfolioRoutes from './domain/portfolio-routes';
 import type { PortfolioBindings } from './domain/portfolio';
 import { VerificationError } from './domain/turnstile';
@@ -5,10 +6,11 @@ import { adminModule, moduleInput, publicModule } from './domain/business-module
 import { login, session, cookie } from './domain/admin-auth';
 import { checkAvailability } from './domain/availability';
 import { customerRequest } from './domain/customer';
+import { ownerBookingAdditions, reviewBookingAddition } from './domain/booking-additions';
 import { ownerAction } from './domain/owner-actions';
 import { bookingReady, submitBooking, type BookingBindings } from './domain/public-booking';
 import { DomainError } from './domain/errors';
-import { deliverNotifications, deliverCustomerNotifications, type MailBindings } from './domain/notifications';
+import { deliverNotifications, deliverCustomerNotifications, deliverPhotographyNotifications, deliverBookingAdditionNotifications, type MailBindings } from './domain/notifications';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import { HTTPException } from 'hono/http-exception';
@@ -58,8 +60,28 @@ app.use('/api/v1/admin/*', async (c,next)=>{
 });
 app.post('/api/v1/admin/logout',async c=>{const active=await session(c.env,c.req.raw);if(active)await c.env.DB.prepare('UPDATE admin_sessions SET revoked_at=unixepoch() WHERE id=?').bind(active.id).run();c.header('Set-Cookie',cookie(c.req.raw,'',0));return c.json({ok:true});});
 app.get('/api/v1/admin/bookings', async (c) => {
-  const rows=await c.env.DB.prepare('SELECT id,public_reference,status,customer_name,customer_phone,customer_email,pickup,destination,requested_start,requested_end,passengers,special_requirements,(SELECT total_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS latest_quote_inr,(SELECT advance_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS advance_inr,(SELECT status FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_status FROM bookings ORDER BY created_at DESC LIMIT 100').all();
+  const rows=await c.env.DB.prepare('SELECT id,public_reference,status,customer_name,customer_phone,customer_email,pickup,destination,requested_start,requested_end,passengers,special_requirements,(SELECT title FROM package_booking_details WHERE booking_id=bookings.id) AS package_title,(SELECT listed_price_paise/100.0 FROM package_booking_details WHERE booking_id=bookings.id) AS package_price_inr,(SELECT customized FROM package_booking_details WHERE booking_id=bookings.id) AS package_customized,(SELECT itinerary FROM package_booking_details WHERE booking_id=bookings.id) AS package_itinerary,(SELECT total_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS latest_quote_inr,(SELECT advance_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS advance_inr,(SELECT status FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_status FROM bookings ORDER BY created_at DESC LIMIT 100').all();
   return c.json({bookings:rows.results});
+});
+
+app.get('/api/v1/admin/booking-additions', async c =>
+  c.json({ additions: await ownerBookingAdditions(c.env.DB) }),
+);
+app.post('/api/v1/admin/booking-additions', async c => {
+  try {
+    const saved = await reviewBookingAddition(c.env.DB, await moduleInput(c.req.raw));
+    return saved ? c.json({ok:true}) : c.json({error:'The request was already reviewed or the response is invalid.'},409);
+  } catch { return c.json({error:'Invalid request'},400); }
+});
+
+app.get('/api/v1/promotions', async c => c.json({ slides: await published(c.env.DB) }));
+app.get('/api/v1/admin/promotions', async c => c.json(await editor(c.env.DB)));
+app.post('/api/v1/admin/promotions', async c => {
+  const input = await moduleInput(c.req.raw).catch(() => null);
+  const result = await savePromotions(c.env.DB, input);
+  if (result === 'conflict') return c.json({ error: 'Refresh before editing.' }, 409);
+  if (result === 'invalid') return c.json({ error: 'Check your image, link and text.' }, 400);
+  return c.json({ ok: true });
 });
 
 app.get('/api/v1/admin/overview', async (c) => {
@@ -68,7 +90,7 @@ app.get('/api/v1/admin/overview', async (c) => {
     db.prepare("SELECT r.id,r.category,r.occupied_start,r.service_end,r.occupied_end,r.status,b.public_reference FROM vehicle_reservations r LEFT JOIN bookings b ON b.id=r.booking_id WHERE r.status='ACTIVE' ORDER BY r.occupied_start LIMIT 200"),
     db.prepare('SELECT id,display_name,passenger_capacity,capacity_status,status,turnaround_minutes FROM vehicles'),
     db.prepare('SELECT p.id,p.booking_id,p.kind,p.amount_paise,p.method,p.recorded_at,b.public_reference FROM offline_payment_records p JOIN bookings b ON b.id=p.booking_id ORDER BY p.recorded_at DESC LIMIT 200'),
-    db.prepare("SELECT n.event_type,n.status,n.attempt_count,n.created_at,n.error_category,b.public_reference FROM notification_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Customer: '||n.event,n.status,n.attempts,n.due,NULL,b.public_reference FROM customer_outbox n JOIN bookings b ON b.id=n.booking_id ORDER BY 4 DESC LIMIT 100"),
+    db.prepare("SELECT n.event_type,n.status,n.attempt_count,n.created_at,n.error_category,b.public_reference FROM notification_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Customer: '||n.event,n.status,n.attempts,n.due,NULL,b.public_reference FROM customer_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Photography: '||recipient_kind||' '||event,status,attempts,due,NULL,request_id FROM photography_outbox ORDER BY 4 DESC LIMIT 100"),
   ]);
   return c.json({reservations:reservations?.results ?? [],vehicles:vehicles?.results ?? [],payments:payments?.results ?? [],notifications:notifications?.results ?? []});
 });
@@ -80,9 +102,9 @@ app.post('/api/v1/admin/actions', async (c) => {
 });
 
 app.get('/api/v1/admin/modules',async c=>{const db=c.env.DB;const [vehicles,packages,photos,reviews,inquiries]=await db.batch([db.prepare('SELECT * FROM vehicles'),db.prepare('SELECT * FROM tour_packages'),db.prepare('SELECT * FROM photo_requests ORDER BY start'),db.prepare('SELECT * FROM customer_reviews'),db.prepare('SELECT * FROM contact_inquiries ORDER BY created DESC LIMIT 200')]);return c.json({vehicles:vehicles?.results,packages:packages?.results,photos:photos?.results,reviews:reviews?.results,inquiries:inquiries?.results});});
-app.post('/api/v1/admin/modules',async c=>{try{await adminModule(c.env.DB,await moduleInput(c.req.raw));return c.json({ok:true});}catch{return c.json({error:'Unable to save. Check fields or conflicting reservations.'},409);}});
-app.get('/api/v1/catalog',async c=>{const [packages,reviews,vehicles]=await c.env.DB.batch([c.env.DB.prepare('SELECT * FROM tour_packages WHERE published=1'),c.env.DB.prepare('SELECT rating,body FROM customer_reviews WHERE published=1'),c.env.DB.prepare("SELECT id,display_name,passenger_capacity FROM vehicles WHERE status='ACTIVE' AND capacity_status='VERIFIED'")]);return c.json({packages:packages?.results,reviews:reviews?.results,vehicles:vehicles?.results});});
-app.post('/api/v1/public/modules',async c=>{try{await publicModule(c.env,c.req.raw);c.executionCtx.waitUntil(deliverCustomerNotifications(c.env));return c.json({ok:true});}catch(error){if(error instanceof VerificationError)return c.json({error:error.message},error.status);return c.json({error:'Request could not be saved. Check details or try later.'},400);}});
+app.post('/api/v1/admin/modules',async c=>{try{await adminModule(c.env.DB,await moduleInput(c.req.raw));c.executionCtx.waitUntil(deliverPhotographyNotifications(c.env));return c.json({ok:true});}catch{return c.json({error:'Unable to save. Check fields or conflicting reservations.'},409);}});
+app.get('/api/v1/catalog',async c=>{const [packages,reviews,vehicles]=await c.env.DB.batch([c.env.DB.prepare('SELECT id,title,description,duration,price_paise,auto_quote,pickup,hours,category,image_paths,itinerary,inclusions,exclusions,before_you_go,season_label FROM tour_packages WHERE published=1 AND (visible_from IS NULL OR visible_from <= unixepoch()) AND (visible_until IS NULL OR visible_until > unixepoch()) ORDER BY category,title LIMIT 200'),c.env.DB.prepare('SELECT rating,body FROM customer_reviews WHERE published=1'),c.env.DB.prepare("SELECT id,display_name,passenger_capacity FROM vehicles WHERE status='ACTIVE' AND capacity_status='VERIFIED'")]);return c.json({packages:packages?.results,reviews:reviews?.results,vehicles:vehicles?.results});});
+app.post('/api/v1/public/modules',async c=>{try{await publicModule(c.env,c.req.raw);c.executionCtx.waitUntil(Promise.all([deliverCustomerNotifications(c.env),deliverPhotographyNotifications(c.env)]));return c.json({ok:true});}catch(error){if(error instanceof VerificationError)return c.json({error:error.message},error.status);return c.json({error:'Request could not be saved. Check details or try later.'},400);}});
 app.route('/', portfolioRoutes);
 
 for (const path of ['/admin', '/admin/*', '/api/v1/admin', '/api/v1/admin/*']) {
@@ -131,7 +153,13 @@ for (const path of [
   );
 }
 
-app.post('/api/v1/bookings/track', async c=>{const result=await customerRequest(c.env,c.req.raw);return c.json(result,result.status);});
+app.post('/api/v1/bookings/track', async c=>{
+  const result=await customerRequest(c.env,c.req.raw);
+  if ('additionQueued' in result && result.additionQueued) {
+    c.executionCtx.waitUntil(deliverBookingAdditionNotifications(c.env));
+  }
+  return c.json(result,result.status);
+});
 
 app.notFound((c) =>
   c.json(
@@ -167,6 +195,6 @@ app.onError((error, c) => {
 
 export default Object.assign(app, {
   scheduled(_event: ScheduledController, env: MailBindings, ctx: ExecutionContext) {
-    ctx.waitUntil(Promise.all([deliverNotifications(env),deliverCustomerNotifications(env)]));
+    ctx.waitUntil(Promise.all([deliverNotifications(env),deliverCustomerNotifications(env),deliverPhotographyNotifications(env),deliverBookingAdditionNotifications(env)]));
   },
 });

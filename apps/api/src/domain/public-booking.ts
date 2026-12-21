@@ -329,6 +329,10 @@ export async function submitBooking(
   // 5. Package selection
   // ====================================================
 
+  if ('packageId' in raw && raw.packageId !== undefined &&
+      (typeof raw.packageId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(raw.packageId))) {
+    return { status: 400 as const, error: 'Invalid tour package.' };
+  }
   const packageId =
     'packageId' in raw &&
     typeof raw.packageId === 'string' &&

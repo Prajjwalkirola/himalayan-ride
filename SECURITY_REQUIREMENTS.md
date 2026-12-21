@@ -29,3 +29,7 @@ Application-level authentication is required for the public pages.dev site and o
 ## Current checkpoint
 
 Both the Pages gateway and Worker deny owner routes. The health endpoint checks D1 connectivity and returns a generic failure with a correlation ID when unavailable. Customer drafts stay in browser session storage. The owner and session tables provide a foundation for credentials or external identity linkage and hashed session tokens. Phase 2 creates no default accounts and accepts no owner session requests. Future authenticated handlers must take actor IDs from the authenticated session and authorize the action before calling the internal domain functions. Cloudflare Access scope, credential algorithm and Free-tier CPU benchmarks remain open.
+
+## Booking additions
+
+Use the verified tracking credential and recheck its stored digest, expiry, booking status and pickup time in the atomic D1 insert. Enforce same-origin JSON requests, 500-character details and a ten-request maximum per booking. Request IDs are booking-scoped idempotency keys; mismatched payloads cannot reuse them. Only authenticated owner sessions can review, and only pending additions may receive a review response. Additions cascade on booking deletion and are not shown to owners after the existing booking retention cutoff. The tracking endpoint continues to enforce credential expiry and retention. No booking or payment mutation occurs automatically. Do not log request details, tracking credentials or owner responses.

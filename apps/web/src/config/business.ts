@@ -47,7 +47,7 @@ export const services = [
     title: 'Outstation Trips',
     short: 'One-way and round trips',
     description:
-      'Arrange a private trip from the Bhimtal–Nainital area to another city, with your pickup, stops and return plans agreed in advance.',
+      'Arrange a trip from the Bhimtal–Nainital area to another city, with your pickup, stops and return plans agreed in advance.',
   },
   {
     slug: 'transfers',
@@ -59,9 +59,22 @@ export const services = [
   {
     slug: 'family',
     title: 'Family & Group Travel',
-    short: 'Private rides for your group',
+    short: 'Comfortable rides for your group',
     description:
-      'Plan a private journey for your family or group. Share the number of travellers and luggage requirements to confirm suitability.',
+      'Plan a journey for your family or group. Share the number of travellers and luggage requirements to confirm suitability.',
+  },
+  {
+    slug: 'photography',
+    title: 'Photography & Videography',
+    short: 'Couples, families & travel',
+    description:
+      'Plan a couple, family, pre-wedding or travel shoot at a location along your route.',
+  },
+  {
+    slug: 'travel-films',
+    title: 'Travel Films',
+    short: 'Cinematic reels & films',
+    description: 'Capture your Uttarakhand trip with a cinematic reel, a scenic video or a personal travel film for you and your companions.',
   },
 ] as const;
 
@@ -141,6 +154,32 @@ export const destinations = [
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
     source: 'https://commons.wikimedia.org/wiki/File:Tiger_of_Dhikala.jpg',
   },
+  {
+    slug: 'kainchi-dham',
+    name: 'Kainchi Dham',
+    type: 'Spiritual journeys',
+    alt: 'Red temple spires at Kainchi Dham against forested hills',
+    description:
+      'Plan a visit to Kainchi Dham and nearby temples, with travel dates and stops agreed in advance.',
+    author: 'Nickk Bisht',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    source:
+      'https://commons.wikimedia.org/wiki/File:Kainchi_Dhaam_Neem_Karoli_Temple.jpg',
+  },
+  {
+    slug: 'rishikesh',
+    name: 'Rishikesh',
+    type: 'Ganga & spiritual journeys',
+    alt: 'Ram Jhula suspension bridge over the Ganges in Rishikesh',
+    description:
+      'Plan a journey to Rishikesh for Ganga Aarti, sightseeing and experiences suited to your group.',
+    author: 'Yuval Elias',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    source:
+      'https://commons.wikimedia.org/wiki/File:Ram_Jhula_over_the_Ganges,_Rishikesh,_August_2024.jpg',
+  },
 ] as const;
 
 export const faq = [
@@ -174,6 +213,6 @@ export const faq = [
   ],
   [
     'Are outstation trips available?',
-    'Private one-way and round trips can be arranged from the Bhimtal–Nainital area, subject to availability and itinerary confirmation.',
+    'One-way and round trips can be arranged from the Bhimtal–Nainital area, subject to availability and itinerary confirmation.',
   ],
 ] as const;

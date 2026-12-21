@@ -1,0 +1,9 @@
+---
+import Page from '../layouts/Page.astro';
+import { destinations } from '../config/business';
+---
+<Page title="Image credits" description="The destination photographs below were cropped, resized and converted to WebP. Each version retains its original licence.">
+  <div class="prose">
+    <ul>{destinations.map(place=><li><a href={place.source}>{place.name}</a> by {place.author} · <a href={place.licenseUrl}>{place.license}</a></li>)}</ul>
+  </div>
+</Page>

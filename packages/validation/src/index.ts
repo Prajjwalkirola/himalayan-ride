@@ -37,3 +37,16 @@ export const tripDraftSchema = z.strictObject({
     .string()
     .regex(/^[1-9]\d{0,2}$/, 'Enter a whole number of passengers.'),
 });
+
+export const promotionList = z.strictObject({
+  revision: z.number().int().nonnegative(),
+  slides: z.array(z.strictObject({
+    title: z.string().trim().min(1).max(80),
+    description: z.string().trim().min(1).max(160),
+    cta: z.string().trim().min(1).max(22),
+    href: z.string().max(300).startsWith('/'),
+    image: z.string().max(200).startsWith('/'),
+    active: z.boolean(),
+  })).max(10),
+});
+export type Promotion = z.infer<typeof promotionList>['slides'][number];

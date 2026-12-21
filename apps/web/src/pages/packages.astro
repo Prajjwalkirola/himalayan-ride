@@ -1,5 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
-import { PublicModules } from '../features/BusinessModules';
+import { PackageCatalog } from '../features/PackageCatalog';
 ---
-<Page title="Tour packages" description="Plan your experience with Laadli Travels." ><PublicModules client:load mode="catalog" /></Page>
+<Page title="Tour packages" description="Discover Uttarakhand. Travel with comfort. Create beautiful memories.">
+  <PackageCatalog client:load />
+</Page>

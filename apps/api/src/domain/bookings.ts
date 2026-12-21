@@ -57,12 +57,23 @@ export async function createBooking(
         )
         .bind(id, reference, ...fingerprint, now, now),
     ];
-    if (packageId && b.customerEmail) {
+    if (packageId) {
+      // LEFT JOIN yields a NULL title for missing/unpublished/expired packages.
+      // NOT NULL rejects the entire booking batch, including the outbox and idempotency claim.
+      statements.push(db.prepare(`INSERT INTO package_booking_details
+        (booking_id,package_id,title,category,duration,itinerary,listed_price_paise,customized)
+        SELECT ?,?,p.title,p.category,p.duration,p.itinerary,p.price_paise,
+          CASE WHEN ? IS NOT NULL OR p.pickup<>? OR p.title<>? OR p.hours*3600<>? THEN 1 ELSE 0 END
+        FROM (SELECT 1) LEFT JOIN tour_packages p ON p.id=? AND p.published=1
+          AND (p.visible_from IS NULL OR p.visible_from<=?) AND (p.visible_until IS NULL OR p.visible_until>?)`)
+        .bind(id,packageId,b.specialRequirements??null,b.pickup,b.destination,b.requestedEnd-b.requestedStart,packageId,now,now));
+    }
+    if (packageId && b.customerEmail && !b.specialRequirements) {
       const quoteId=crypto.randomUUID();
       statements.push(db.prepare(`INSERT INTO quotations(id,booking_id,revision,base_paise,charges_paise,discount_paise,total_paise,advance_paise,expires_at,created_at)
         SELECT ?,?,1,p.price_paise,0,0,p.price_paise,p.advance_paise,?,? FROM tour_packages p
-        WHERE p.id=? AND p.published=1 AND p.auto_quote=1 AND p.price_paise>0 AND p.advance_paise<=p.price_paise AND p.pickup=? AND p.title=? AND p.hours*3600=? AND EXISTS(SELECT 1 FROM owner_accounts WHERE id='himalayan-owner' AND status='ACTIVE')
-        AND EXISTS(SELECT 1 FROM vehicles v CROSS JOIN business_settings s WHERE s.id=1 AND v.status='ACTIVE' AND v.capacity_status='VERIFIED' AND v.passenger_capacity>=? AND v.registered_seats=v.passenger_capacity+1 AND NOT EXISTS(SELECT 1 FROM vehicle_reservations r WHERE r.vehicle_id=v.id AND r.status='ACTIVE' AND r.occupied_end>? AND r.occupied_start<?+60*coalesce(v.turnaround_minutes,s.default_turnaround_minutes)))`).bind(quoteId,id,now+86400,now,packageId,b.pickup,b.destination,b.requestedEnd-b.requestedStart,b.passengers,b.requestedStart,b.requestedEnd));
+        WHERE p.id=? AND p.published=1 AND EXISTS(SELECT 1 FROM package_booking_details d WHERE d.booking_id=? AND d.customized=0) AND p.auto_quote=1 AND p.price_paise>0 AND p.advance_paise<=p.price_paise AND p.pickup=? AND p.title=? AND p.hours*3600=? AND EXISTS(SELECT 1 FROM owner_accounts WHERE id='himalayan-owner' AND status='ACTIVE')
+        AND EXISTS(SELECT 1 FROM vehicles v CROSS JOIN business_settings s WHERE s.id=1 AND v.status='ACTIVE' AND v.capacity_status='VERIFIED' AND v.passenger_capacity>=? AND v.registered_seats=v.passenger_capacity+1 AND NOT EXISTS(SELECT 1 FROM vehicle_reservations r WHERE r.vehicle_id=v.id AND r.status='ACTIVE' AND r.occupied_end>? AND r.occupied_start<?+60*coalesce(v.turnaround_minutes,s.default_turnaround_minutes)))`).bind(quoteId,id,now+86400,now,packageId,id,b.pickup,b.destination,b.requestedEnd-b.requestedStart,b.passengers,b.requestedStart,b.requestedEnd));
       statements.push(db.prepare("UPDATE quotations SET status='ISSUED' WHERE id=?").bind(quoteId));
       statements.push(db.prepare("UPDATE bookings SET status='QUOTED',version=version+1,updated_at=?,actor_category='OWNER',actor_id='himalayan-owner' WHERE id=? AND EXISTS(SELECT 1 FROM quotations WHERE id=? AND status='ISSUED')").bind(now,id,quoteId));
     }

@@ -1,7 +1,10 @@
 ---
+import { HeroPromotions } from '../features/HeroPromotions';
 import {
   ArrowRight,
   CalendarDays,
+  Camera,
+  Video,
   CarFront,
   MapPin,
   MessageCircle,
@@ -17,15 +20,17 @@ import Destinations from '../components/Destinations.astro';
 import QuickBooking from '../components/QuickBooking.astro';
 import { business, faq, services, whatsappLink } from '../config/business';
 
-const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
+const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound, Camera, Video] as const;
 ---
 
 <Layout
-  title="Private car rental in Bhimtal & Nainital"
-  description="Explore Uttarakhand with Laadli Travels. Private, driver-operated Toyota Innova Crysta travel from Bhimtal and Nainital for sightseeing, transfers and outstation trips."
+  title="Car rental in Bhimtal & Nainital"
+  description="Explore Uttarakhand with Laadli Travels. Driver-operated Toyota Innova Crysta travel from Bhimtal and Nainital for sightseeing, transfers and outstation trips."
   home
 >
-  <section class="hero" aria-labelledby="hero-heading">
+  <section class="hero" aria-label="Laadli Travels highlights" aria-roledescription="carousel">
+    <HeroPromotions client:load>
+    <div class="hero-scene">
     <picture class="hero-picture">
       <source
         media="(max-width: 850px)"
@@ -49,13 +54,12 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
           Explore Uttarakhand<br /> with <em>Laadli Travels.</em>
         </h1>
         <p class="hero-description">
-          Private Toyota Innova Crysta rides for hill-station visits, family
-          journeys and outstation trips.
+          Travel comfortably in an Innova Crysta. Capture beautiful memories along the way.
         </p>
         <ul class="hero-features" aria-label="Travel options">
           <li><CarFront size={19} aria-hidden="true" /> Driver-operated</li>
           <li>
-            <UsersRound size={19} aria-hidden="true" /> Private group rides
+            <UsersRound size={19} aria-hidden="true" /> Group rides
           </li>
           <li>
             <MountainSnow size={19} aria-hidden="true" /> Local sightseeing
@@ -97,6 +101,8 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
         <ArrowRight size={18} aria-hidden="true" />
       </a>
     </div>
+    </div>
+    </HeroPromotions>
   </section>
 
   <section class="highlights" aria-label="Travel services">
@@ -105,7 +111,7 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
         services.map((service, index) => {
           const Icon = serviceIcons[index] ?? CarFront;
           return (
-            <a class="service-highlight" href={`/services#${service.slug}`}>
+            <a class="service-highlight" href={service.slug==='travel-films'?'/travel-films':service.slug==='photography'?'/photography':`/services#${service.slug}`}>
               <Icon size={29} strokeWidth={1.55} aria-hidden="true" />
               <span>
                 <>
@@ -121,7 +127,7 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
   </section>
 
   <QuickBooking />
-  <section class="wrap section-block"><h2>Travel, explore and capture</h2><div class="owner-grid"><article class="owner-card"><h3>Popular tour packages</h3><p>Explore curated trips or build your own itinerary.</p><a class="button button-gold" href="/packages">Explore packages</a> <a href="/custom-tour">Custom tour</a></article><article class="owner-card"><h3>Professional photography</h3><p>Wedding, pre-wedding and event photography.</p><a class="button button-gold" href="/photography">Request a shoot</a></article></div><a href="/find-booking">Find My Booking</a> · <a href="/inquiry">Send an inquiry</a></section>
+  <section class="wrap section-block"><h2>Travel, explore and capture</h2><div class="owner-grid"><article class="owner-card"><h3>Popular tour packages</h3><p>Explore our published tour packages.</p><a class="button button-gold" href="/packages">Explore packages</a></article><article class="owner-card"><h3>Professional photography</h3><p>Couple, family, pre-wedding and travel photography.</p><a class="button button-gold" href="/photography">Request a shoot</a></article></div><a href="/find-booking">Find My Booking</a> · <a href="/inquiry">Send an inquiry</a></section>
   <div class="floating-contact">{business.phone && <a class="button button-outline" href={`tel:${business.phone}`}>Call</a>}{whatsappLink && <a class="button button-green" href={whatsappLink}>WhatsApp</a>}</div>
 
   <div class="wrap section-block"><PhotographyShowcase /></div>
@@ -157,7 +163,7 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
         <p class="eyebrow">Our vehicle</p>
         <h2>{business.vehicle}</h2>
         <p>
-          Private, driver-operated travel for sightseeing, transfers and longer
+          Driver-operated travel for sightseeing, transfers and longer
           journeys. Confirm the passenger limit and luggage requirements when
           planning your ride.
         </p>
@@ -174,7 +180,7 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound] as const;
       <ul class="benefits">
         <li>
           <CarFront size={20} aria-hidden="true" /><div>
-            <strong>Private travel</strong><p>
+            <strong>Travel with your group</strong><p>
               Your group travels together in a driver-operated vehicle.
             </p>
           </div>

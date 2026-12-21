@@ -7,14 +7,20 @@ import { destinations } from '../config/business';
   {
     destinations.map((place) => (
       <a class="destination-card" href={`/routes/${place.slug}`}>
-        <img
-          src={`/images/${place.slug}.webp`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          width="640"
-          height="420"
-        />
+        {place.source.length > 0 ? (
+          <img
+            src={`/images/${place.slug}.webp`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            width="640"
+            height="420"
+          />
+        ) : (
+          <div class="tour-no-image" aria-hidden="true">
+            {place.name}
+          </div>
+        )}
         <span class="destination-text">
           <>
             <strong>{place.name}</strong>

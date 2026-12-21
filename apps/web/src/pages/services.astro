@@ -1,34 +1,76 @@
 ---
-import { MountainSnow, Route, TrainFront, UsersRound } from 'lucide-react';
+import {
+  ArrowUpRight,
+  MountainSnow,
+  Route,
+  TrainFront,
+  UsersRound,
+  Camera,
+  Video,
+} from 'lucide-react';
 import { services } from '../config/business';
 import Page from '../layouts/Page.astro';
-const icons = [MountainSnow, Route, TrainFront, UsersRound] as const;
+
+const cards = {
+  sightseeing: [MountainSnow, '/booking?service=sightseeing'],
+  outstation: [Route, '/booking?service=outstation'],
+  transfers: [TrainFront, '/booking?service=transfers'],
+  family: [UsersRound, '/booking?service=family'],
+  photography: [Camera, '/photography'],
+  'travel-films': [Video, '/travel-films'],
+} as const;
 ---
 
 <Page
-  title="Private travel services"
-  description="Plan local sightseeing, private outstation journeys, airport and railway transfers, or a family trip from Bhimtal and Nainital."
+  title="Travel services"
+  description="Choose a service to plan your ride, arrange a photo shoot or request a travel film."
 >
   <div class="service-grid">
     {
-      services.map((service, index) => {
-        const Icon = icons[index] ?? Route;
+      services.map((service) => {
+        const [Icon, href] = cards[service.slug];
         return (
-          <section class="service-page-card" id={service.slug}>
-            <Icon
-              size={29}
-              strokeWidth={1.6}
-              aria-hidden="true"
-              className="mb-3 text-forest"
-            />
-            <>
-              <h2>{service.title}</h2>
-              <p>{service.description}</p>
-            </>
-          </section>
+          <a
+            class="service-page-card"
+            id={service.slug}
+            href={href}
+            aria-labelledby={service.slug + '-title'}
+          >
+            <div class="card-icons" aria-hidden="true">
+              <Icon size={29} strokeWidth={1.6} />
+              <ArrowUpRight size={21} strokeWidth={1.8} />
+            </div>
+            <h2 id={service.slug + '-title'}>{service.title}</h2>
+            <p>{service.description}</p>
+          </a>
         );
       })
     }
   </div>
   <a class="button button-gold mt-6" href="/booking">Plan a ride</a>
 </Page>
+<style>
+  .service-page-card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .card-icons {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--color-forest);
+    margin-bottom: 0.75rem;
+  }
+  .service-page-card:is(:hover, :focus-visible, :active) {
+    border-color: var(--color-forest);
+    background: #f5f9f6;
+  }
+  .service-page-card:is(:hover, :focus-visible) h2 {
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+    text-decoration-thickness: 1px;
+  }
+</style>

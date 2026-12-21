@@ -1,8 +1,13 @@
 import {
+  bookingAdditions,
+  canRequestAddition,
+  requestBookingAddition,
+} from './booking-additions';
+import {
   trackingConfigured,
   validateStoredTracking,
   secureEqual,
-  type TrackingRecord
+  type TrackingRecord,
 } from './tracking-security';
 
 import type { MailBindings } from './notifications';
@@ -20,9 +25,8 @@ interface CustomerBooking extends TrackingRecord {
 // Generate the original HMAC tracking token.
 export async function trackingToken(
   env: MailBindings,
-  reference: string
+  reference: string,
 ): Promise<string> {
-
   const secret = env.CUSTOMER_TRACKING_SECRET;
 
   if (!secret || !trackingConfigured(env)) {
@@ -34,53 +38,43 @@ export async function trackingToken(
     new TextEncoder().encode(secret),
     {
       name: 'HMAC',
-      hash: 'SHA-256'
+      hash: 'SHA-256',
     },
     false,
-    ['sign']
+    ['sign'],
   );
 
   const signature = await crypto.subtle.sign(
     'HMAC',
     key,
-    new TextEncoder().encode(
-      'tracking:v1:' + reference
-    )
+    new TextEncoder().encode('tracking:v1:' + reference),
   );
 
-  return Array.from(
-    new Uint8Array(signature),
-    byte => byte.toString(16).padStart(2, '0')
+  return Array.from(new Uint8Array(signature), (byte) =>
+    byte.toString(16).padStart(2, '0'),
   ).join('');
 }
 
 // Handle customer tracking and quotation actions.
-export async function customerRequest(
-  env: MailBindings,
-  request: Request
-) {
-
+export async function customerRequest(env: MailBindings, request: Request) {
   // 1. Verify tracking configuration.
 
   if (!trackingConfigured(env)) {
     return {
       status: 503 as const,
-      error: 'Tracking unavailable'
+      error: 'Tracking unavailable',
     };
   }
 
   // 2. Validate request origin and content type.
 
   if (
-    request.headers.get('Origin') !==
-      new URL(request.url).origin ||
-    !request.headers
-      .get('Content-Type')
-      ?.startsWith('application/json')
+    request.headers.get('Origin') !== new URL(request.url).origin ||
+    !request.headers.get('Content-Type')?.startsWith('application/json')
   ) {
     return {
       status: 400 as const,
-      error: 'Invalid request'
+      error: 'Invalid request',
     };
   }
 
@@ -91,7 +85,7 @@ export async function customerRequest(
   if (!reader) {
     return {
       status: 400 as const,
-      error: 'Invalid request'
+      error: 'Invalid request',
     };
   }
 
@@ -101,7 +95,6 @@ export async function customerRequest(
   const decoder = new TextDecoder();
 
   while (true) {
-
     const part = await reader.read();
 
     if (part.done) {
@@ -111,19 +104,15 @@ export async function customerRequest(
     size += part.value.byteLength;
 
     if (size > 2048) {
-
       await reader.cancel();
 
       return {
         status: 400 as const,
-        error: 'Invalid request'
+        error: 'Invalid request',
       };
     }
 
-    text += decoder.decode(
-      part.value,
-      { stream: true }
-    );
+    text += decoder.decode(part.value, { stream: true });
   }
 
   text += decoder.decode();
@@ -137,7 +126,7 @@ export async function customerRequest(
   } catch {
     return {
       status: 400 as const,
-      error: 'Invalid request'
+      error: 'Invalid request',
     };
   }
 
@@ -154,21 +143,18 @@ export async function customerRequest(
   ) {
     return {
       status: 404 as const,
-      error: 'Invalid or expired link'
+      error: 'Invalid or expired link',
     };
   }
 
   // 6. Verify original HMAC signature.
 
-  const expected = await trackingToken(
-    env,
-    input.reference
-  );
+  const expected = await trackingToken(env, input.reference);
 
   if (!secureEqual(expected, input.token)) {
     return {
       status: 404 as const,
-      error: 'Invalid or expired link'
+      error: 'Invalid or expired link',
     };
   }
 
@@ -176,7 +162,8 @@ export async function customerRequest(
 
   // 7. Retrieve booking and security metadata.
 
-  const booking = await env.DB.prepare(`
+  const booking = await env.DB.prepare(
+    `
     SELECT
       id,
       public_reference,
@@ -199,33 +186,36 @@ export async function customerRequest(
         retention_eligible_at IS NULL
         OR retention_eligible_at > ?
       )
-  `)
+  `,
+  )
     .bind(input.reference, now, now)
     .first<CustomerBooking>();
 
   // 8. Verify stored token hash and lifecycle expiry.
 
-  if (
-    !booking ||
-    !await validateStoredTracking(
-      booking,
-      input.token,
-      now
-    )
-  ) {
+  if (!booking || !(await validateStoredTracking(booking, input.token, now))) {
     return {
       status: 404 as const,
-      error: 'Invalid or expired link'
+      error: 'Invalid or expired link',
     };
+  }
+
+  // Additions are requests against this booking, never automatic changes to its fare or occupancy.
+  let additionQueued = false;
+  if (input.action === 'request-addition') {
+    const result = await requestBookingAddition(
+      env.DB,
+      booking.id,
+      booking.tracking_token_hash!,
+      input,
+    );
+    if ('error' in result) return result;
+    additionQueued = result.queued;
   }
 
   // 9. Process quotation acceptance or decline.
 
-  if (
-    input.action === 'accept' ||
-    input.action === 'decline'
-  ) {
-
+  if (input.action === 'accept' || input.action === 'decline') {
     if (
       typeof input.quoteId !== 'string' ||
       input.quoteId.length === 0 ||
@@ -233,13 +223,14 @@ export async function customerRequest(
     ) {
       return {
         status: 400 as const,
-        error: 'Invalid quotation'
+        error: 'Invalid quotation',
       };
     }
 
     const accept = input.action === 'accept';
 
-    const changed = await env.DB.prepare(`
+    const changed = await env.DB.prepare(
+      `
       UPDATE quotations
       SET
         status = ?,
@@ -271,7 +262,8 @@ export async function customerRequest(
             )
         )
       RETURNING id
-    `)
+    `,
+    )
       .bind(
         accept ? 'ACCEPTED' : 'DECLINED',
         accept ? now : null,
@@ -280,22 +272,22 @@ export async function customerRequest(
         booking.id,
         booking.id,
         booking.id,
-        booking.tracking_token_hash
+        booking.tracking_token_hash,
       )
       .first();
 
     if (!changed) {
       return {
         status: 409 as const,
-        error:
-          'Quotation no longer available. Refresh the page.'
+        error: 'Quotation no longer available. Refresh the page.',
       };
     }
   }
 
   // 10. Retrieve the latest quotation.
 
-  const quote = await env.DB.prepare(`
+  const quote = await env.DB.prepare(
+    `
     SELECT
       id,
       status,
@@ -306,13 +298,15 @@ export async function customerRequest(
     WHERE booking_id = ?
     ORDER BY revision DESC
     LIMIT 1
-  `)
+  `,
+  )
     .bind(booking.id)
     .first();
 
   // 11. Retrieve offline payment history.
 
-  const payments = await env.DB.prepare(`
+  const payments = await env.DB.prepare(
+    `
     SELECT
       kind,
       amount_paise,
@@ -321,7 +315,8 @@ export async function customerRequest(
     FROM offline_payment_records
     WHERE booking_id = ?
     ORDER BY recorded_at DESC
-  `)
+  `,
+  )
     .bind(booking.id)
     .all();
 
@@ -335,15 +330,24 @@ export async function customerRequest(
     destination: booking.destination,
     requested_start: booking.requested_start,
     requested_end: booking.requested_end,
-    passengers: booking.passengers
+    passengers: booking.passengers,
   };
 
+  const additions = await bookingAdditions(env.DB, booking.id);
   return {
     status: 200 as const,
+    additionQueued,
     data: {
       booking: publicBooking,
       quote,
-      payments: payments.results
-    }
+      payments: payments.results,
+      additions,
+      canRequestAddition: canRequestAddition(
+        booking.status,
+        booking.requested_start,
+        additions.length,
+        now,
+      ),
+    },
   };
 }

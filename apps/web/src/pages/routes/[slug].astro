@@ -14,12 +14,12 @@ const { place } = Astro.props;
 ---
 
 <Page
-  title={`${place.name} private rides`}
+  title={`${place.name} rides`}
   description={place.description}
   parent={{ label: 'Popular routes', href: '/routes' }}
 >
   <div class="route-detail">
-    <figure class="route-image">
+    {place.source && <figure class="route-image">
       <img
         src={`/images/${place.slug}-wide.webp`}
         srcset={`/images/${place.slug}.webp 640w, /images/${place.slug}-wide.webp 1140w`}
@@ -29,12 +29,7 @@ const { place } = Astro.props;
         alt={place.alt}
         decoding="async"
       />
-      <figcaption>
-        <a href={place.source}>Original photograph</a> by {place.author} · <a
-          href={place.licenseUrl}>{place.license}</a
-        > · cropped and resized.
-      </figcaption>
-    </figure>
+    </figure>}
     <section class="prose">
       <h2>Plan your {place.name} trip</h2>
       <p>

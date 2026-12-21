@@ -25,7 +25,7 @@ export const onRequest = async ({ request, env, next }: Context) => {
     'X-Frame-Options': 'DENY',
     'X-Request-Id': crypto.randomUUID(),
   };
-  if ((isAdmin && !/^\/admin\/?$/.test(pathname)) || (isOwnerApi && ! ["/api/v1/admin/bookings", "/api/v1/admin/actions", "/api/v1/admin/overview", "/api/v1/admin/login", "/api/v1/admin/logout", "/api/v1/admin/modules", "/api/v1/admin/portfolio", "/api/v1/admin/portfolio/upload", "/api/v1/admin/portfolio/replace"].includes(pathname) && !/^\/api\/v1\/admin\/portfolio\/image\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(pathname))) {
+  if ((isAdmin && !/^\/admin\/?$/.test(pathname)) || (isOwnerApi && ! ["/api/v1/admin/bookings", "/api/v1/admin/actions", "/api/v1/admin/overview", "/api/v1/admin/promotions", "/api/v1/admin/login", "/api/v1/admin/logout", "/api/v1/admin/modules", "/api/v1/admin/portfolio", "/api/v1/admin/portfolio/upload", "/api/v1/admin/portfolio/replace"].includes(pathname) && !/^\/api\/v1\/admin\/portfolio\/image\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(pathname))) {
     return Response.json(
       {
         error: {

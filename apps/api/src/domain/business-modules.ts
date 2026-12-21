@@ -18,7 +18,7 @@ const RATE_LIMIT_WINDOW = 900;
 const PUBLIC_REQUEST_LIMIT = 12;
 const RECOVERY_COOLDOWN = 900;
 const TRACKING_PERIOD = 2592000;
-const MAX_REQUEST_SIZE = 8192;
+const MAX_REQUEST_SIZE = 16384;
 
 // ======================================================
 // INPUT VALIDATION
@@ -591,6 +591,14 @@ export async function adminModule(
         ? x.pickup.trim().slice(0, 120)
         : '';
 
+    const category = x.category ?? 'POPULAR';
+    if (category !== 'POPULAR' && category !== 'SPECIAL' && category !== 'SEASONAL') throw Error('Invalid category');
+    const optionalText = (value: unknown, max: number) => value == null || value === '' ? '' : str(value, max);
+    const images = optionalText(x.imagePaths, 800).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (images.length > 6 || images.some(s => !/^\/images\/[a-zA-Z0-9/_-]+\.(webp|png|jpe?g)$/.test(s) && !/^\/api\/v1\/portfolio\/image\/[a-zA-Z0-9_-]+$/.test(s))) throw Error('Use local images or approved published portfolio image paths');
+    const from = x.visibleFrom == null ? null : num(x.visibleFrom, 0, 253402300799);
+    const until = x.visibleUntil == null ? null : num(x.visibleUntil, 0, 253402300799);
+    if (from !== null && until !== null && until <= from) throw Error('Invalid visibility dates');
     const auto = x.auto === true;
 
     if (
@@ -614,11 +622,11 @@ export async function adminModule(
         pickup,
         hours,
         auto_quote,
-        advance_paise
+        advance_paise, category, image_paths, itinerary, inclusions, exclusions, before_you_go, season_label, visible_from, visible_until
       )
 
       VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       )
 
       ON CONFLICT(id)
@@ -641,7 +649,11 @@ export async function adminModule(
 
         auto_quote = excluded.auto_quote,
 
-        advance_paise = excluded.advance_paise
+        advance_paise = excluded.advance_paise,
+        category=excluded.category, image_paths=excluded.image_paths,
+        itinerary=excluded.itinerary, inclusions=excluded.inclusions, exclusions=excluded.exclusions,
+        before_you_go=excluded.before_you_go, season_label=excluded.season_label,
+        visible_from=excluded.visible_from, visible_until=excluded.visible_until
     `)
       .bind(
         id,
@@ -653,7 +665,9 @@ export async function adminModule(
         pickup,
         hours,
         auto ? 1 : 0,
-        advance
+        advance, category, images.join('\n'), optionalText(x.itinerary, 2000),
+        optionalText(x.inclusions, 1000), optionalText(x.exclusions, 1000),
+        optionalText(x.beforeYouGo, 1000), optionalText(x.seasonLabel, 100), from, until
       )
       .run();
 

@@ -49,3 +49,7 @@ Test validation and timezone edges, duration and capacity, availability, overlap
 ## Phase 2 checkpoint
 
 The static site and in-tab trip draft continue to work. Booking, payment and reservation operations run internally. Public booking and inquiry writes return HTTP 503, and deployed owner paths return HTTP 403. The migration seeds policy defaults with public booking disabled and configuration unready. Owner accounts, fleet records and customer data are left for authorized entry.
+
+## Booking additions follow-up
+
+The published package catalog lists only owner-published packages within their visibility windows. Extra services or stops are requested after a booking is submitted, through the scoped private tracking link recovered by Find My Booking. Additions are bounded, idempotent, separate D1 records visible to the authenticated owner and the authorized booking link holder. Requests are accepted only for pending, quoted or confirmed bookings before pickup. The owner can respond or decline; the original price, itinerary, reservation interval and payment ledger are not mutated by this operation. Changes to actual travel arrangements must be independently agreed and handled through the existing reservation controls. The owner notification is retried on the existing scheduler without customer text or private tracking credentials.

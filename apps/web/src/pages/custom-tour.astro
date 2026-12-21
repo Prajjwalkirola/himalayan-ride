@@ -1,5 +1,18 @@
 ---
 import Page from '../layouts/Page.astro';
-import { PublicModules } from '../features/BusinessModules';
 ---
-<Page title="Build your own tour" description="Plan your experience with Laadli Travels." ><PublicModules client:load mode="tour" /></Page>
+
+<Page
+  title="Tour packages"
+  description="Explore available Laadli Travels tour packages."
+  privatePage
+>
+  <p>
+    Choose a published tour package, or request additions to a booking you have
+    already made.
+  </p>
+  <div class="owner-toolbar">
+    <a class="button button-gold" href="/packages">View tour packages</a>
+    <a class="button button-outline" href="/find-booking">Find My Booking</a>
+  </div>
+</Page>

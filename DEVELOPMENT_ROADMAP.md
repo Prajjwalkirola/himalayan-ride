@@ -8,3 +8,7 @@
 | 4. Launch readiness                           | Verified contact, images and policies, available Pages hostname, approved Free accounts                                       | Verify account limits, preview/prod isolation, server authentication, Turnstile, security headers, accessibility, backups and restore. Review policies, actual vehicle and customer workflow with the owner. Deploy only with explicit owner authorization.                                                               |
 
 After local Phase 2 verification, select and benchmark owner authentication within the Workers Free CPU budget. Confirm registered passenger capacity and turnaround policy before enabling any booking intake.
+
+### Follow-up acceptance: booking additions
+
+Migration 0011 and the scoped tracking/owner request flows add customer-requested extras without changing reservations or payments. Test duplicate requests, unauthorized access, cancellation/pickup cutoffs, owner-only review, retryable owner mail, and responsive tracking/recovery UI. The existing listed-fare confirmation and separate recipient address requests remain separate work.

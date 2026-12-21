@@ -9,6 +9,7 @@ import {
 import { pbkdf2Sync } from 'node:crypto';
 
 import app from '../../src/index';
+import { deliverBookingAdditionNotifications } from '../../src/domain/notifications';
 
 import {
   migrate,
@@ -1222,3 +1223,113 @@ it(
 
   30000
 );
+
+it('attaches additions to the authorized booking, deduplicates retries and allows only owner review', async () => {
+  const c=await login();
+  await env.DB.prepare('UPDATE business_settings SET configuration_ready=1,public_booking_enabled=1 WHERE id=1').run();
+  await admin({action:'vehicle',id:'fixture-addon-car',title:'Fixture car',manufacturer:'Toyota',model:'Innova',capacity:6,turnaround:60,active:true},c);
+  const t=now();
+  const draft={
+    customerName:'Synthetic Addon Traveler', customerPhone:'+12025550123',
+    customerEmail:'addon@example.test', pickup:'Fixture pickup', destination:'Fixture destination',
+    tripType:'ONE_WAY', requestedStart:t+86400, requestedEnd:t+90000, passengers:2,
+    privacyAcknowledgedAt:t, privacyPolicyVersion:'2026-12-10',
+  };
+  const create = async () => {
+    const r=await request('bookings',{booking:draft,token:'synthetic-turnstile-token'},undefined,{'Idempotency-Key':crypto.randomUUID()});
+    expect(r.status).toBe(201);
+    return await r.json() as {reference:string;trackingToken:string};
+  };
+  const first=await create();
+  const second=await create();
+  const id=crypto.randomUUID();
+  const payload={reference:first.reference,token:first.trackingToken,action:'request-addition',requestId:id,details:'Add a temple stop'};
+  expect((await request('admin/booking-additions')).status).toBe(401);
+  expect((await request('bookings/track',{...payload,reference:second.reference})).status).toBe(404);
+  expect((await request('bookings/track',{...payload,details:'x'})).status).toBe(400);
+  expect((await request('bookings/track',payload,undefined,{Origin:'https://other.test'})).status).toBe(400);
+  const both=await Promise.all([request('bookings/track',payload),request('bookings/track',payload)]);
+  expect(both.map(r=>r.status)).toEqual([200,200]);
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM booking_additions').first('n')).toBe(1);
+  const row=await env.DB.prepare('SELECT booking_id,id FROM booking_additions').first<{booking_id:string;id:string}>();
+  expect(row?.id).toBe(id);
+  expect((await request('bookings/track',{...payload,details:'Different retry details'})).status).toBe(409);
+  const other=await request('bookings/track',{reference:second.reference,token:second.trackingToken});
+  expect(await other.json()).toMatchObject({data:{additions:[]}});
+  const owner=await request('admin/booking-additions',undefined,c);
+  expect(await owner.json()).toMatchObject({additions:[{id,details:payload.details,status:'PENDING',public_reference:first.reference}]});
+  const review={bookingId:row!.booking_id,id,status:'REVIEWED',response:'We can discuss this stop before departure.'};
+  expect((await request('admin/booking-additions',review)).status).toBe(401);
+  expect((await request('admin/booking-additions',review,c,{Origin:'https://other.test'})).status).toBe(403);
+  expect((await request('admin/booking-additions',review,c)).status).toBe(200);
+  expect((await request('admin/booking-additions',review,c)).status).toBe(409);
+  const tracked=await request('bookings/track',{reference:first.reference,token:first.trackingToken});
+  expect(await tracked.json()).toMatchObject({data:{booking:{status:'PENDING'},additions:[{id,status:'REVIEWED',owner_response:review.response}]}});
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM vehicle_reservations').first('n')).toBe(0);
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM quotations').first('n')).toBe(0);
+  await request('admin/actions',{action:'transition',id:row!.booking_id,to:'CANCELLED'},c);
+  const denied=await request('bookings/track',{...payload,requestId:crypto.randomUUID()});
+  expect(denied.status).toBe(409);
+  await Promise.allSettled(tasks);
+  expect(await env.DB.prepare('SELECT mail_attempts FROM booking_additions').first('mail_attempts')).toBe(1);
+  expect(await env.DB.prepare('SELECT mail_status FROM booking_additions').first('mail_status')).toBe('FAILED');
+  await env.DB.prepare('UPDATE booking_additions SET mail_due=unixepoch()-1').run();
+  const delivered:string[]=[];
+  vi.stubGlobal('fetch',vi.fn(async (input:RequestInfo|URL,init?:RequestInit)=>{
+    if(String(input)==='https://oauth2.googleapis.com/token') return Response.json({access_token:'synthetic-token'});
+    if(String(input)==='https://gmail.googleapis.com/gmail/v1/users/me/messages/send'){
+      delivered.push(Buffer.from(JSON.parse(String(init?.body)).raw,'base64url').toString());
+      return Response.json({id:'synthetic-mail-id'});
+    }
+    throw Error('Network disabled');
+  }));
+  await deliverBookingAdditionNotifications(env);
+  await deliverBookingAdditionNotifications(env);
+  expect(delivered).toHaveLength(1);
+  expect(delivered[0]).toContain('Laadli Travels booking addition request');
+  expect(delivered[0]).toContain(first.reference);
+  expect(delivered[0]).not.toContain(payload.details);
+  expect(delivered[0]).not.toContain(first.trackingToken);
+  expect(await env.DB.prepare('SELECT mail_status FROM booking_additions').first('mail_status')).toBe('SENT');
+},30000);
+
+it('routes a travel film request to the shared photography schedule and both mail recipients', async () => {
+  const c = await login();
+  const start = now() + 86400;
+  const response = await request('public/modules', {
+    action: 'photo', name: 'Fixture Traveller', email: 'film@example.test',
+    phone: '+12025550123', service: 'Travel film', venue: 'Bhimtal',
+    start, end: start + 7200, notes: 'Film the lakeside walk',
+  });
+  expect(response.status).toBe(200);
+  await Promise.allSettled(tasks);
+  const inbox = await request('admin/modules', undefined, c);
+  expect(await inbox.json()).toMatchObject({photos:[{service:'Travel film',notes:'Film the lakeside walk',status:'PENDING'}]});
+  expect(await env.DB.prepare("SELECT COUNT(DISTINCT recipient_kind) AS n FROM photography_outbox WHERE event='REQUESTED'").first('n')).toBe(2);
+}, 30000);
+
+it('protects promotions, preserves order and hides disabled or unpublished offers',async()=>{
+ const path='admin/promotions';
+ expect((await request(path)).status).toBe(401);
+ expect((await request(path,{})).status).toBe(401);
+ const cookie=await login();
+ const get=async()=> (await request('promotions')).json() as Promise<{slides:{title:string}[]}>;
+ const save=async(revision:number,slides:unknown[])=> (await request(path,{revision,slides},cookie)).status;
+ expect((await get()).slides).toEqual([]);
+ const a={title:'Lake',image:'/images/bhimtal.webp',href:'/routes/bhimtal',description:'Visit the lake',cta:'Explore',active:true};
+ const b={...a,title:'Film',href:'/travel-films'};
+ expect(await save(0,[{...a,href:'//example.com'}])).toBe(400);
+ expect(await save(0,[{...a,image:'/api/v1/admin/bookings'}])).toBe(400);
+ expect(await save(0,[a,b])).toBe(200);
+ expect(await save(0,[])).toBe(409);
+ expect(await save(1,[b,a])).toBe(200);
+ expect((await get()).slides.map(s=>s.title)).toEqual(['Film','Lake']);
+ expect(await save(2,[{...b,active:false},a])).toBe(200);
+ expect((await get()).slides.map(s=>s.title)).toEqual(['Lake']);
+ await admin({action:'package',id:'fixture-package',title:'Fixture tour',description:'Synthetic tour',duration:'4 hours',pickup:'Fixture pickup',hours:4,price:250000,advance:50000,auto:true,published:true},cookie);
+ expect(await save(3,[{...a,href:'/package-details?id=fixture-package'}])).toBe(200);
+ expect((await get()).slides).toHaveLength(1);
+ await env.DB.prepare("UPDATE tour_packages SET published=0 WHERE id='fixture-package'").run();
+ expect((await get()).slides).toEqual([]);
+ expect(await save(4,[])).toBe(200);
+});

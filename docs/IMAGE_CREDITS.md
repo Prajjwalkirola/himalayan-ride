@@ -2,14 +2,16 @@
 
 The website stores optimized WebP derivatives of Creative Commons photographs. The following assets were cropped and resized. Each retains its source image licence.
 
-| Destination | Photographer   | Source                                                                                                         | Licence                                                         |
-| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Nainital    | Harshit SR     | [A Panorama of Nainital](https://commons.wikimedia.org/wiki/File:A_Panorama_of_Nainital.jpg)                   | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Bhimtal     | Cruze17        | [Landscape view of Bhimtal](https://commons.wikimedia.org/wiki/File:Landscape_view_of_Bhimtal.jpg)             | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
-| Mukteshwar  | Dipansha Maroo | [Mukteshwar hills](https://commons.wikimedia.org/wiki/File:Mukteshwar_hills.jpg)                               | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Ranikhet    | Suraj joshi88  | [Ranikhet, uttrakhand](https://commons.wikimedia.org/wiki/File:Ranikhet,_uttrakhand.jpg)                       | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Kausani     | DrSRai         | [View of snow-peaks of Himalayas](https://commons.wikimedia.org/wiki/File:View_of_snow-peaks_of_Himalayas.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Jim Corbett | Ranjith Kumar  | [Tiger of Dhikala](https://commons.wikimedia.org/wiki/File:Tiger_of_Dhikala.jpg)                               | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Destination  | Photographer   | Source                                                                                                                                             | Licence                                                         |
+| ------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Nainital     | Harshit SR     | [A Panorama of Nainital](https://commons.wikimedia.org/wiki/File:A_Panorama_of_Nainital.jpg)                                                       | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Bhimtal      | Cruze17        | [Landscape view of Bhimtal](https://commons.wikimedia.org/wiki/File:Landscape_view_of_Bhimtal.jpg)                                                 | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Mukteshwar   | Dipansha Maroo | [Mukteshwar hills](https://commons.wikimedia.org/wiki/File:Mukteshwar_hills.jpg)                                                                   | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Ranikhet     | Suraj joshi88  | [Ranikhet, uttrakhand](https://commons.wikimedia.org/wiki/File:Ranikhet,_uttrakhand.jpg)                                                           | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Kausani      | DrSRai         | [View of snow-peaks of Himalayas](https://commons.wikimedia.org/wiki/File:View_of_snow-peaks_of_Himalayas.jpg)                                     | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Jim Corbett  | Ranjith Kumar  | [Tiger of Dhikala](https://commons.wikimedia.org/wiki/File:Tiger_of_Dhikala.jpg)                                                                   | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Kainchi Dham | Nickk Bisht    | [Kainchi Dhaam Neem Karoli Temple](https://commons.wikimedia.org/wiki/File:Kainchi_Dhaam_Neem_Karoli_Temple.jpg)                                   | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Rishikesh    | Yuval Elias    | [Ram Jhula over the Ganges, Rishikesh, August 2024](https://commons.wikimedia.org/wiki/File:Ram_Jhula_over_the_Ganges,_Rishikesh,_August_2024.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 ## Development vehicle illustration
 

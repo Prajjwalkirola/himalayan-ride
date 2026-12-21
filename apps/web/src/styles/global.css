@@ -395,7 +395,8 @@ svg {
 }
 .service-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 1rem;
   padding-block: 1.18rem;
 }
 .service-highlight {
@@ -407,6 +408,7 @@ svg {
   border-inline-start: 1px solid var(--color-line);
   color: var(--color-navy);
 }
+@media (min-width:981px) { .service-highlight:nth-child(4) {border:0; padding-inline-start:0;} }
 .service-highlight:first-child {
   border-inline-start: 0;
   padding-inline-start: 0;
@@ -1472,3 +1474,39 @@ figcaption a,
     flex-shrink: 0;
   }
 }
+
+/* Tour catalogue and detail pages — Laadli's existing colour palette. */
+.tour-catalog > section { margin-block: 0 2.5rem; }
+.tour-catalog h2, .tour-detail h2 { margin-block: 1rem; }
+.tour-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:1.25rem; }
+.tour-card { border:1px solid var(--color-line); border-radius:12px; overflow:hidden; background:white; display:flex; flex-direction:column; }
+.tour-card .tour-image-link img, .tour-no-image { width:100%; height:190px; object-fit:cover; }
+.tour-no-image { display:grid; place-items:center; background:#f1eee6; color:var(--color-navy); }
+.tour-card-body { padding:1.25rem; display:flex; flex-direction:column; gap:.65rem; flex:1; }
+.tour-card-body h3 { font-size:1.15rem; color:var(--color-navy); }
+.tour-card-body small,.tour-meta { color:var(--color-muted); }
+.tour-card-body .button { margin-top:auto; }
+.tour-gallery { display:grid; grid-template-columns: minmax(0,1fr) auto; gap:12px; margin-block:1.5rem; }
+.tour-main-image { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
+.tour-thumbnails { display:flex; flex-direction:column; gap:8px; max-height:100%; }
+.tour-thumbnails button { background:none; border:2px solid transparent; padding:3px; border-radius:8px; }
+.tour-thumbnails button[aria-pressed=true] { border-color:var(--color-forest); }
+.tour-thumbnails img { width:100px; height:66px; object-fit:cover; border-radius:4px; }
+.tour-detail-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px, .48fr); gap:2rem; margin-block:1.5rem 3rem; align-items:start; }
+.tour-description h3,.tour-reservation h3 { margin:1.2rem 0 .65rem; font-weight:650; font-size:1.18rem; }
+.tour-description details { border:1px solid var(--color-line); border-radius:6px; margin-top:.6rem; padding:1rem; }
+.tour-description summary { cursor:pointer; font-weight:600; }
+.tour-description li { padding:.4rem; margin-left:1rem; }
+.tour-itinerary { padding-left:1rem; list-style:decimal; }
+.tour-reservation { display:grid; gap:.75rem; }
+.tour-price { font-size:1.6rem; color:var(--color-forest); }
+@media(max-width:720px) { .tour-detail-grid { grid-template-columns:1fr; gap:1rem; } .tour-gallery { grid-template-columns:1fr; } .tour-thumbnails { flex-direction:row; flex-wrap:wrap; } }
+
+/* Existing-booking additions and accessible booking recovery. */
+.addition-form { display: grid; gap: .85rem; min-width: 0; }
+.addition-form textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #74848d; border-radius: 6px; padding: .65rem; background: white; font-weight: 400; }
+.addition-history { display: grid; gap: .75rem; }
+.addition-record { border-top: 1px solid var(--color-line); padding-top: .75rem; display: grid; gap: .35rem; }
+.find-booking-form .owner-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; align-self: start; }
+.find-booking-form .owner-check input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; min-height: 0; }
+.find-booking-form > * { min-width: 0; }

@@ -302,9 +302,9 @@ export function PublicPortfolio({
           className="portfolio-album"
         >
           <header>
-            <p className="eyebrow">
+            {album.category !== 'OTHER' && <p className="eyebrow">
               {album.category.replaceAll('_', ' ')}
-            </p>
+            </p>}
 
             <h3>{album.title}</h3>
 

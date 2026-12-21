@@ -279,14 +279,11 @@ export async function deliverNotifications(
       // Customer contact details remain private
       // inside the authenticated owner dashboard.
 
-      const message =
-        `To: ${recipient}\r\n` +
-        `Subject: Laadli Travels booking update\r\n` +
-        `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
-        `${row.event_type}. ` +
-        `Open your owner dashboard to review the booking. ` +
-        `Internal reference: ${row.booking_id}`;
-
+      const pack=await db.prepare('SELECT title,duration,listed_price_paise,customized FROM package_booking_details WHERE booking_id=?').bind(row.booking_id).first<{title:string;duration:string;listed_price_paise:number|null;customized:number}>();
+      const subject=pack?'Laadli Travels tour package update':'Laadli Travels booking update';
+      const message = `To: ${recipient}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${row.event_type}. Open your owner dashboard to review. Internal reference: ${row.booking_id}` +
+        (pack ? `\r\nPackage: ${pack.title}\r\nDuration: ${pack.duration}\r\nListed package fare: ${pack.listed_price_paise===null?'Custom quotation':(pack.listed_price_paise/100).toFixed(2)+' INR'}\r\nCustomization review: ${pack.customized?'Required':'Standard package'}`:'');
+      
       await sendMessage(env, message);
 
       await db.prepare(`
@@ -675,6 +672,12 @@ export async function deliverCustomerNotifications(
         event = 'BOOKING_UPDATE';
       }
       const template = createEmailTemplate(event, booking);
+      const pack=await db.prepare('SELECT title,duration,listed_price_paise,itinerary,customized FROM package_booking_details WHERE booking_id=?').bind(row.booking_id).first<{title:string;duration:string;listed_price_paise:number|null;itinerary:string;customized:number}>();
+      if(pack){
+        template.subject='Tour package | '+template.subject;
+        template.details.unshift({label:'Package',value:pack.title},{label:'Duration',value:pack.duration},{label:'Listed package fare',value:pack.listed_price_paise===null?'Custom quotation':'INR '+(pack.listed_price_paise/100).toFixed(2)},{label:'Original itinerary',value:pack.itinerary||'To be agreed'});
+        if(pack.customized) template.details.push({label:'Customization',value:'Changes subject to owner quotation and confirmation'});
+      }
       const rendered = renderEmail({ ...LAADLI_BRAND, logoCid: EMAIL_LOGO_CID }, booking, template);
       const message = buildMimeMessage({
         fromName: LAADLI_BRAND.senderName,
@@ -735,4 +738,60 @@ export async function deliverCustomerNotifications(
         .run();
     }
   }
+}
+
+// Photography events are recorded by database triggers and delivered independently.
+export async function deliverPhotographyNotifications(env: MailBindings) {
+  if(!gmailConfigured(env)) return;
+  const db=env.DB, now=Math.floor(Date.now()/1000);
+  const rows=await db.prepare("SELECT id,request_id,event,recipient_kind FROM photography_outbox WHERE status IN ('PENDING','FAILED','PROCESSING') AND due<=? AND attempts<5 LIMIT 5").bind(now).all<{id:string;request_id:string;event:string;recipient_kind:string}>();
+  for(const row of rows.results){
+    const claim=await db.prepare("UPDATE photography_outbox SET status='PROCESSING',attempts=attempts+1,due=? WHERE id=? AND due<=? AND status IN ('PENDING','FAILED','PROCESSING') AND attempts<5 RETURNING attempts").bind(now+900,row.id,now).first<number>('attempts');
+    if(!claim) continue;
+    try{
+      const photo=await db.prepare('SELECT email,service,venue,start,end,notes,status FROM photo_requests WHERE id=?').bind(row.request_id).first<{email:string;service:string;venue:string;start:number;end:number;notes:string;status:string}>();
+      const recipient=row.recipient_kind==='OWNER'?env.OWNER_NOTIFICATION_EMAIL:photo?.email;
+      if(!photo || !recipient || !validEmail(recipient)) throw Error('Missing recipient');
+      const status=row.event==='REQUESTED'?'Request received':row.event==='CONFIRMED'?'Confirmed':row.event==='COMPLETED'?'Completed':'Cancelled';
+      const isFilm=['Travel film','Cinematic reel','Scenic video','Couple travel film'].includes(photo.service);
+      const category=isFilm?'Travel Films':'Photography';
+      const subject='Laadli Travels '+category+' - '+status;
+      const body=row.recipient_kind==='OWNER'?`${category} request ${row.request_id}. Sign in to the owner dashboard to view details.`:`${category} service: ${photo.service}\nStatus: ${photo.status}\nVenue: ${photo.venue}\nStart (IST): ${new Date(photo.start*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}\nEnd (IST): ${new Date(photo.end*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}\nDescription: ${photo.notes || 'Not provided'}\nReference: ${row.request_id}`;
+      await sendMessage(env,`To: ${recipient}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${body}`);
+      await db.prepare("UPDATE photography_outbox SET status='SENT' WHERE id=? AND attempts=?").bind(row.id,claim).run();
+    }catch{
+      await db.prepare('UPDATE photography_outbox SET status=?,due=? WHERE id=? AND attempts=?').bind(claim>=5?'DEAD_LETTER':'FAILED',now+retryDelay(claim),row.id,claim).run();
+    }
+  }
+  // Recover a final attempt abandoned after claiming; do not retry beyond the bound.
+  await db.prepare("UPDATE photography_outbox SET status='DEAD_LETTER' WHERE status='PROCESSING' AND attempts>=5 AND due<=?").bind(now).run();
+}
+
+
+// Add-on requests have their own bounded owner-notification state.
+// No free-form customer text or private tracking credential is sent in the mail.
+export async function deliverBookingAdditionNotifications(env: MailBindings) {
+  const recipient = env.OWNER_NOTIFICATION_EMAIL;
+  if (!gmailConfigured(env) || !recipient || !validEmail(recipient)) return;
+  const db = env.DB;
+  const now = Math.floor(Date.now() / 1000);
+  const rows = await db.prepare(
+    "SELECT booking_id,id FROM booking_additions WHERE mail_status IN ('PENDING','FAILED','PROCESSING') AND mail_due<=? AND mail_attempts<5 LIMIT 5"
+  ).bind(now).all<{booking_id:string;id:string}>();
+  for (const row of rows.results) {
+    const claim = await db.prepare(
+      "UPDATE booking_additions SET mail_status='PROCESSING',mail_attempts=mail_attempts+1,mail_due=? WHERE booking_id=? AND id=? AND mail_due<=? AND mail_status IN ('PENDING','FAILED','PROCESSING') AND mail_attempts<5 RETURNING mail_attempts"
+    ).bind(now+PROCESSING_TIMEOUT,row.booking_id,row.id,now).first<number>('mail_attempts');
+    if (!claim) continue;
+    try {
+      const booking = await db.prepare('SELECT public_reference FROM bookings WHERE id=? AND (retention_eligible_at IS NULL OR retention_eligible_at>unixepoch())').bind(row.booking_id).first<string>('public_reference');
+      if (!booking || !/^HR-[A-F0-9]{24}$/.test(booking)) throw Error('Unavailable');
+      await sendMessage(env, `To: ${recipient}\r\nSubject: Laadli Travels booking addition request\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nAn addition was requested for booking ${booking}. Sign in to the owner dashboard and open Booking additions to review it.`);
+      await db.prepare("UPDATE booking_additions SET mail_status='SENT' WHERE booking_id=? AND id=? AND mail_attempts=?").bind(row.booking_id,row.id,claim).run();
+    } catch {
+      await db.prepare('UPDATE booking_additions SET mail_status=?,mail_due=? WHERE booking_id=? AND id=? AND mail_attempts=?')
+        .bind(claim>=MAX_ATTEMPTS?'DEAD_LETTER':'FAILED',now+retryDelay(claim),row.booking_id,row.id,claim).run();
+    }
+  }
+  await db.prepare("UPDATE booking_additions SET mail_status='DEAD_LETTER' WHERE mail_status='PROCESSING' AND mail_attempts>=5 AND mail_due<=?").bind(now).run();
 }
