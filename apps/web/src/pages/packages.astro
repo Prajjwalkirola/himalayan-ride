@@ -2,6 +2,10 @@
 import Page from '../layouts/Page.astro';
 import { PackageCatalog } from '../features/PackageCatalog';
 ---
-<Page title="Tour packages" description="Discover Uttarakhand. Travel with comfort. Create beautiful memories.">
+
+<Page
+  title="Tour packages"
+  description="Discover Uttarakhand. Travel with comfort. Create beautiful memories."
+>
   <PackageCatalog client:load />
 </Page>

@@ -5,7 +5,16 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import { publicPath } from '../../lib/publicPath';
 
 export function getStaticPaths() {
-  if (!import.meta.env.DEV) return [{params:{section:undefined},props:{title:"Owner inbox",description:"Manage booking requests and quotations."}}];
+  if (!import.meta.env.DEV)
+    return [
+      {
+        params: { section: undefined },
+        props: {
+          title: 'Owner inbox',
+          description: 'Manage booking requests and quotations.',
+        },
+      },
+    ];
   return adminSections.map(({ slug, ...props }) => ({
     params: { section: slug || undefined },
     props,
@@ -15,8 +24,14 @@ const { title, description } = Astro.props;
 ---
 
 <AdminLayout {title}>
-  {publicPath(Astro.url.pathname) !== "/admin" && <p class="mt-4">{description} <a href="/admin">Open owner workspace</a></p>}
-  {publicPath(Astro.url.pathname) === "/admin" && <OwnerInbox client:load />}
+  {
+    publicPath(Astro.url.pathname) !== '/admin' && (
+      <p class="mt-4">
+        {description} <a href="/admin">Open owner workspace</a>
+      </p>
+    )
+  }
+  {publicPath(Astro.url.pathname) === '/admin' && <OwnerInbox client:load />}
   {
     publicPath(Astro.url.pathname) === '/admin/bookings' && (
       <a class="underlink" href="/admin/bookings/preview">

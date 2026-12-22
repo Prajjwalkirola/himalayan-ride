@@ -74,7 +74,8 @@ export const services = [
     slug: 'travel-films',
     title: 'Travel Films',
     short: 'Cinematic reels & films',
-    description: 'Capture your Uttarakhand trip with a cinematic reel, a scenic video or a personal travel film for you and your companions.',
+    description:
+      'Capture your Uttarakhand trip with a cinematic reel, a scenic video or a personal travel film for you and your companions.',
   },
 ] as const;
 

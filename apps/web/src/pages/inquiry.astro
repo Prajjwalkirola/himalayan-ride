@@ -2,4 +2,13 @@
 import Page from '../layouts/Page.astro';
 import { PublicModules } from '../features/BusinessModules';
 ---
-<Page title="Contact inquiry" description="Plan your experience with Laadli Travels." ><PublicModules client:load mode="contact" /><script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script></Page>
+
+<Page
+  title="Contact inquiry"
+  description="Plan your experience with Laadli Travels."
+  ><PublicModules client:load mode="contact" /><script
+    is:inline
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+    async
+    defer></script></Page
+>

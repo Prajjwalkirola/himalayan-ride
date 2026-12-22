@@ -2,6 +2,12 @@
 import Page from '../layouts/Page.astro';
 import { PackageCatalog } from '../features/PackageCatalog';
 ---
-<Page title="Tour package details" description="Explore the itinerary, photographs and options for your tour." parent={{label:'Tour packages',href:'/packages'}} privatePage>
+
+<Page
+  title="Tour package details"
+  description="Explore the itinerary, photographs and options for your tour."
+  parent={{ label: 'Tour packages', href: '/packages' }}
+  privatePage
+>
   <PackageCatalog client:load detail />
 </Page>

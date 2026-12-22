@@ -1,11 +1,6 @@
 import type { MimeEmail } from './types';
 
-import {
-  safeHeader,
-  validEmail,
-  base64Utf8,
-  base64UrlUtf8
-} from './utils';
+import { safeHeader, validEmail, base64Utf8, base64UrlUtf8 } from './utils';
 
 // ======================================================
 // EMAIL ADDRESS VALIDATION
@@ -34,12 +29,8 @@ function encodeHeader(value: string): string {
   const encoder = new TextEncoder();
 
   for (const character of cleaned) {
-    if (
-      encoder.encode(chunk + character).length > 42
-    ) {
-      words.push(
-        `=?UTF-8?B?${base64Utf8(chunk)}?=`
-      );
+    if (encoder.encode(chunk + character).length > 42) {
+      words.push(`=?UTF-8?B?${base64Utf8(chunk)}?=`);
 
       chunk = '';
     }
@@ -48,9 +39,7 @@ function encodeHeader(value: string): string {
   }
 
   if (chunk) {
-    words.push(
-      `=?UTF-8?B?${base64Utf8(chunk)}?=`
-    );
+    words.push(`=?UTF-8?B?${base64Utf8(chunk)}?=`);
   }
 
   return words.join('\r\n ');
@@ -61,10 +50,7 @@ function encodeHeader(value: string): string {
 // ======================================================
 
 function encodeBody(value: string): string {
-  const normalized = value.replace(
-    /\r\n|\r|\n/g,
-    '\r\n'
-  );
+  const normalized = value.replace(/\r\n|\r|\n/g, '\r\n');
 
   const encoded = base64Utf8(normalized);
 
@@ -75,10 +61,7 @@ function encodeBody(value: string): string {
 // MULTIPART EMAIL GENERATOR
 // ======================================================
 
-export function buildMimeMessage(
-  email: MimeEmail
-): string {
-
+export function buildMimeMessage(email: MimeEmail): string {
   const from = validateAddress(email.fromEmail);
   const to = validateAddress(email.to);
   const replyTo = validateAddress(email.replyTo);
@@ -86,18 +69,23 @@ export function buildMimeMessage(
   const senderName = encodeHeader(email.fromName);
   const subject = encodeHeader(email.subject);
 
-  const boundary =
-    `laadli_${crypto.randomUUID().replaceAll('-', '')}`;
+  const boundary = `laadli_${crypto.randomUUID().replaceAll('-', '')}`;
 
   const related = `related_${crypto.randomUUID().replaceAll('-', '')}`;
   const logo = email.inlineLogo;
-  if (logo && (!/^[A-Za-z0-9._@-]+$/.test(logo.cid) ||
-      !/^[A-Za-z0-9+/]+={0,2}$/.test(logo.base64))) {
+  if (
+    logo &&
+    (!/^[A-Za-z0-9._@-]+$/.test(logo.cid) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(logo.base64))
+  ) {
     throw new Error('Invalid inline logo');
   }
   const htmlPart = [
     'Content-Type: text/html; charset=UTF-8',
-    'Content-Transfer-Encoding: base64', '', encodeBody(email.html), ''
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeBody(email.html),
+    '',
   ];
   const message = [
     `From: ${senderName} <${from}>`,
@@ -124,21 +112,28 @@ export function buildMimeMessage(
     // Professional HTML email
 
     `--${boundary}`,
-    ...(logo ? [
-      'Content-Type: multipart/related; type="text/html";',
-      ` boundary="${related}"`, '',
-      `--${related}`, ...htmlPart,
-      `--${related}`,
-      'Content-Type: image/png; name="email-brand.png"',
-      'Content-Transfer-Encoding: base64',
-      `Content-ID: <${logo.cid}>`,
-      'Content-Disposition: inline; filename="email-brand.png"', '',
-      logo.base64.match(/.{1,76}/g)!.join('\r\n'), '',
-      `--${related}--`, ''
-    ] : htmlPart),
+    ...(logo
+      ? [
+          'Content-Type: multipart/related; type="text/html";',
+          ` boundary="${related}"`,
+          '',
+          `--${related}`,
+          ...htmlPart,
+          `--${related}`,
+          'Content-Type: image/png; name="email-brand.png"',
+          'Content-Transfer-Encoding: base64',
+          `Content-ID: <${logo.cid}>`,
+          'Content-Disposition: inline; filename="email-brand.png"',
+          '',
+          logo.base64.match(/.{1,76}/g)!.join('\r\n'),
+          '',
+          `--${related}--`,
+          '',
+        ]
+      : htmlPart),
 
     `--${boundary}--`,
-    ''
+    '',
   ].join('\r\n');
 
   return message;
@@ -148,10 +143,7 @@ export function buildMimeMessage(
 // GMAIL API RAW MESSAGE
 // ======================================================
 
-export function buildGmailRaw(
-  email: MimeEmail
-): string {
-
+export function buildGmailRaw(email: MimeEmail): string {
   const mimeMessage = buildMimeMessage(email);
 
   return base64UrlUtf8(mimeMessage);

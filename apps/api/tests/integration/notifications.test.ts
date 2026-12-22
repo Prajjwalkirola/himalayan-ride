@@ -1,41 +1,24 @@
-import {
-  beforeEach,
-  afterEach,
-  expect,
-  it,
-  vi
-} from 'vitest';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 
-import {
-  migrate,
-  newLocalDatabase
-} from './local-d1';
+import { migrate, newLocalDatabase } from './local-d1';
 
-import {
-  createBooking
-} from '../../src/domain/bookings';
+import { createBooking } from '../../src/domain/bookings';
 
-import {
-  trackingToken
-} from '../../src/domain/customer';
+import { trackingToken } from '../../src/domain/customer';
 
-import {
-  hashTrackingToken
-} from '../../src/domain/tracking-security';
+import { hashTrackingToken } from '../../src/domain/tracking-security';
 
 import {
   deliverNotifications,
   deliverCustomerNotifications,
-  type MailBindings
+  type MailBindings,
 } from '../../src/domain/notifications';
 
 // ======================================================
 // TEST CONFIGURATION
 // ======================================================
 
-let platform: Awaited<
-  ReturnType<typeof newLocalDatabase>
->;
+let platform: Awaited<ReturnType<typeof newLocalDatabase>>;
 
 let env: MailBindings;
 
@@ -58,66 +41,45 @@ const now = () => Math.floor(Date.now() / 1000);
 // ======================================================
 
 const mockFetch = vi.fn(
-  async (
-    input: RequestInfo | URL,
-    init?: RequestInit
-  ) => {
-
+  async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
 
-    if (
-      url ===
-      'https://oauth2.googleapis.com/token'
-    ) {
-
-      expect(String(init?.body))
-        .toContain('grant_type=refresh_token');
+    if (url === 'https://oauth2.googleapis.com/token') {
+      expect(String(init?.body)).toContain('grant_type=refresh_token');
 
       return new Response(
         JSON.stringify({
-          access_token: 'fixture-access'
+          access_token: 'fixture-access',
         }),
         {
-          status: oauthStatus
-        }
+          status: oauthStatus,
+        },
       );
     }
 
     if (
-      url ===
-      'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
+      url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
     ) {
-
-      expect(
-        new Headers(init?.headers)
-          .get('Authorization')
-      ).toBe('Bearer fixture-access');
-
-      const raw = JSON.parse(
-        String(init?.body)
-      ).raw;
-
-      messages.push(
-        Buffer.from(
-          raw,
-          'base64url'
-        ).toString('utf8')
+      expect(new Headers(init?.headers).get('Authorization')).toBe(
+        'Bearer fixture-access',
       );
+
+      const raw = JSON.parse(String(init?.body)).raw;
+
+      messages.push(Buffer.from(raw, 'base64url').toString('utf8'));
 
       return new Response(
         JSON.stringify({
-          id: 'fixture-message'
+          id: 'fixture-message',
         }),
         {
-          status: gmailStatus
-        }
+          status: gmailStatus,
+        },
       );
     }
 
-    throw new Error(
-      'Unexpected network request'
-    );
-  }
+    throw new Error('Unexpected network request');
+  },
 );
 
 // ======================================================
@@ -125,25 +87,25 @@ const mockFetch = vi.fn(
 // ======================================================
 
 const owner = () =>
-
-  env.DB.prepare(`
+  env.DB.prepare(
+    `
     SELECT
       status,
       attempt_count,
       next_attempt_at,
       error_category
     FROM notification_outbox
-  `)
-    .first<{
-      status: string;
-      attempt_count: number;
-      next_attempt_at: number;
-      error_category: string | null;
-    }>();
+  `,
+  ).first<{
+    status: string;
+    attempt_count: number;
+    next_attempt_at: number;
+    error_category: string | null;
+  }>();
 
 const customer = () =>
-
-  env.DB.prepare(`
+  env.DB.prepare(
+    `
     SELECT
       status,
       attempts,
@@ -151,7 +113,8 @@ const customer = () =>
     FROM customer_outbox
     WHERE booking_id = ?
       AND event = 'Booking received'
-  `)
+  `,
+  )
     .bind(bookingId)
     .first<{
       status: string;
@@ -164,9 +127,7 @@ const customer = () =>
 // ======================================================
 
 const due = async () => {
-
   await env.DB.batch([
-
     env.DB.prepare(`
       UPDATE notification_outbox
 
@@ -188,7 +149,7 @@ const due = async () => {
         'PENDING',
         'FAILED'
       )
-    `)
+    `),
   ]);
 };
 
@@ -197,18 +158,12 @@ const due = async () => {
 // ======================================================
 
 const deliver = () =>
-
-  Promise.all([
-    deliverNotifications(env),
-    deliverCustomerNotifications(env)
-  ]);
+  Promise.all([deliverNotifications(env), deliverCustomerNotifications(env)]);
 
 // Decode both MIME alternatives independently. Never search encoded bodies
 // for secrets: a negative assertion on Base64 text can pass incorrectly.
 function customerMessage(): { text: string; html: string } {
-  const message = messages.find(
-    m => m.includes('To: traveler@example.test')
-  );
+  const message = messages.find((m) => m.includes('To: traveler@example.test'));
   expect(message).toBeDefined();
   const raw = message!.replace(/\r\n/g, '\n');
   const headerEnd = raw.indexOf('\n\n');
@@ -244,7 +199,9 @@ function customerMessage(): { text: string; html: string } {
   expect(relatedHeaders).toMatch(/Content-Type: multipart\/related/i);
   const relatedBoundary = relatedHeaders.match(/boundary="([^"\n]+)"/i)?.[1];
   expect(relatedBoundary).toBeDefined();
-  const nested = relatedPart.slice(relatedEnd + 2).split(`--${relatedBoundary}`);
+  const nested = relatedPart
+    .slice(relatedEnd + 2)
+    .split(`--${relatedBoundary}`);
   expect(nested[nested.length - 1]?.trim()).toBe('--');
   expect(nested.slice(1, -1)).toHaveLength(2);
   const html = decode(nested[1]!, 'text/html');
@@ -279,7 +236,9 @@ function expectValidTracking(message: ReturnType<typeof customerMessage>) {
   }
 }
 
-function expectUnavailableTracking(message: ReturnType<typeof customerMessage>) {
+function expectUnavailableTracking(
+  message: ReturnType<typeof customerMessage>,
+) {
   for (const body of [message.text, message.html]) {
     expect(body).toContain('Private booking access is currently unavailable');
     expect(body).not.toContain('/booking/track');
@@ -293,8 +252,8 @@ function expectUnavailableTracking(message: ReturnType<typeof customerMessage>) 
 // ======================================================
 
 async function removeTracking() {
-
-  await env.DB.prepare(`
+  await env.DB.prepare(
+    `
     UPDATE bookings
 
     SET
@@ -307,16 +266,17 @@ async function removeTracking() {
       )
 
     WHERE id = ?
-  `)
+  `,
+  )
     .bind(bookingId)
     .run();
 }
 
 async function queueRecovery(): Promise<string> {
-
   const id = crypto.randomUUID();
 
-  await env.DB.prepare(`
+  await env.DB.prepare(
+    `
     INSERT INTO customer_outbox (
       id,
       booking_id,
@@ -334,20 +294,17 @@ async function queueRecovery(): Promise<string> {
       0,
       ?
     )
-  `)
-    .bind(
-      id,
-      bookingId,
-      now()
-    )
+  `,
+  )
+    .bind(id, bookingId, now())
     .run();
 
   return id;
 }
 
 async function recoveryStatus(id: string) {
-
-  return env.DB.prepare(`
+  return env.DB.prepare(
+    `
     SELECT
       status,
       attempts
@@ -355,7 +312,8 @@ async function recoveryStatus(id: string) {
     FROM customer_outbox
 
     WHERE id = ?
-  `)
+  `,
+  )
     .bind(id)
     .first<{
       status: string;
@@ -368,7 +326,6 @@ async function recoveryStatus(id: string) {
 // ======================================================
 
 beforeEach(async () => {
-
   platform = await newLocalDatabase();
 
   // Synthetic credentials only.
@@ -377,23 +334,17 @@ beforeEach(async () => {
   env = {
     DB: platform.env.DB,
 
-    GMAIL_CLIENT_ID:
-      'fixture-client',
+    GMAIL_CLIENT_ID: 'fixture-client',
 
-    GMAIL_CLIENT_SECRET:
-      'fixture-secret',
+    GMAIL_CLIENT_SECRET: 'fixture-secret',
 
-    GMAIL_REFRESH_TOKEN:
-      'fixture-refresh',
+    GMAIL_REFRESH_TOKEN: 'fixture-refresh',
 
-    OWNER_NOTIFICATION_EMAIL:
-      'owner@example.test',
+    OWNER_NOTIFICATION_EMAIL: 'owner@example.test',
 
-    CUSTOMER_TRACKING_SECRET:
-      'a'.repeat(64),
+    CUSTOMER_TRACKING_SECRET: 'a'.repeat(64),
 
-    CUSTOMER_SITE_URL:
-      'https://example.test'
+    CUSTOMER_SITE_URL: 'https://example.test',
   };
 
   await migrate(env.DB);
@@ -411,29 +362,26 @@ beforeEach(async () => {
     requestedEnd: t + 90000,
     passengers: 4,
     privacyAcknowledgedAt: t,
-    privacyPolicyVersion: '2026-12-10'
+    privacyPolicyVersion: '2026-12-10',
   };
 
   // Create isolated synthetic booking.
 
-  const saved = await createBooking(
-    env.DB,
-    draft,
-    crypto.randomUUID(),
-    t
-  );
+  const saved = await createBooking(env.DB, draft, crypto.randomUUID(), t);
 
   bookingId = saved.id;
 
   // Retrieve the public booking reference.
 
-  const row = await env.DB.prepare(`
+  const row = await env.DB.prepare(
+    `
     SELECT public_reference
 
     FROM bookings
 
     WHERE id = ?
-  `)
+  `,
+  )
     .bind(bookingId)
     .first<{
       public_reference: string;
@@ -448,16 +396,12 @@ beforeEach(async () => {
   // Initialize tracking credentials.
   // createBooking() alone does not initialize them.
 
-  token = await trackingToken(
-    env,
-    reference
-  );
+  token = await trackingToken(env, reference);
 
-  storedHash = await hashTrackingToken(
-    token
-  );
+  storedHash = await hashTrackingToken(token);
 
-  await env.DB.prepare(`
+  await env.DB.prepare(
+    `
     UPDATE bookings
 
     SET
@@ -473,12 +417,9 @@ beforeEach(async () => {
       )
 
     WHERE id = ?
-  `)
-    .bind(
-      storedHash,
-      draft.requestedEnd + TRACKING_PERIOD,
-      bookingId
-    )
+  `,
+  )
+    .bind(storedHash, draft.requestedEnd + TRACKING_PERIOD, bookingId)
     .run();
 
   // Initialize Gmail mock state.
@@ -491,11 +432,7 @@ beforeEach(async () => {
 
   mockFetch.mockClear();
 
-  vi.stubGlobal(
-    'fetch',
-    mockFetch
-  );
-
+  vi.stubGlobal('fetch', mockFetch);
 }, 30000);
 
 // ======================================================
@@ -503,345 +440,259 @@ beforeEach(async () => {
 // ======================================================
 
 afterEach(async () => {
-
   vi.restoreAllMocks();
 
   vi.unstubAllGlobals();
 
   await platform?.dispose();
-
 });
 
 // ======================================================
 // TEST 1: SUCCESSFUL DELIVERY AND PRIVACY
 // ======================================================
 
-it(
-  'delivers both queues and protects owner email privacy',
+it('delivers both queues and protects owner email privacy', async () => {
+  await deliver();
 
-  async () => {
+  expect(await owner()).toMatchObject({
+    status: 'SENT',
+    attempt_count: 1,
+  });
 
-    await deliver();
+  expect(await customer()).toMatchObject({
+    status: 'SENT',
+    attempts: 1,
+  });
 
-    expect(await owner()).toMatchObject({
-      status: 'SENT',
-      attempt_count: 1
-    });
+  expect(messages).toHaveLength(2);
 
-    expect(await customer()).toMatchObject({
-      status: 'SENT',
-      attempts: 1
-    });
+  const ownerMessage = messages.find((m) =>
+    m.includes('To: owner@example.test'),
+  )!;
 
-    expect(messages).toHaveLength(2);
+  expect(ownerMessage).toBeDefined();
 
-    const ownerMessage = messages.find(
-      m => m.includes(
-        'To: owner@example.test'
-      )
-    )!;
+  expect(ownerMessage).not.toContain('Synthetic Traveler');
 
-    expect(ownerMessage).toBeDefined();
+  expect(ownerMessage).not.toContain('traveler@example.test');
 
-    expect(ownerMessage)
-      .not.toContain('Synthetic Traveler');
+  expect(ownerMessage).not.toContain('+12025550123');
 
-    expect(ownerMessage)
-      .not.toContain('traveler@example.test');
+  expect(ownerMessage).not.toContain(token);
 
-    expect(ownerMessage)
-      .not.toContain('+12025550123');
+  expect(ownerMessage).not.toContain(storedHash);
 
-    expect(ownerMessage)
-      .not.toContain(token);
-
-    expect(ownerMessage)
-      .not.toContain(storedHash);
-
-    expectValidTracking(customerMessage());
-
-  }
-);
+  expectValidTracking(customerMessage());
+});
 
 // ======================================================
 // TEST 2: OAUTH FAILURE RETRY
 // ======================================================
 
-it(
-  'schedules retry after OAuth failure',
+it('schedules retry after OAuth failure', async () => {
+  oauthStatus = 401;
 
-  async () => {
+  const t = now();
 
-    oauthStatus = 401;
+  await deliver();
 
-    const t = now();
+  expect(messages).toHaveLength(0);
 
-    await deliver();
+  expect(await owner()).toMatchObject({
+    status: 'FAILED',
+    attempt_count: 1,
+    error_category: 'PROVIDER',
+  });
 
-    expect(messages).toHaveLength(0);
+  expect(await customer()).toMatchObject({
+    status: 'FAILED',
+    attempts: 1,
+  });
 
-    expect(await owner()).toMatchObject({
-      status: 'FAILED',
-      attempt_count: 1,
-      error_category: 'PROVIDER'
-    });
+  expect((await owner())!.next_attempt_at).toBeGreaterThanOrEqual(t + 120);
 
-    expect(await customer()).toMatchObject({
-      status: 'FAILED',
-      attempts: 1
-    });
-
-    expect(
-      (await owner())!.next_attempt_at
-    ).toBeGreaterThanOrEqual(t + 120);
-
-    expect(
-      (await customer())!.due
-    ).toBeGreaterThanOrEqual(t + 120);
-
-  }
-);
+  expect((await customer())!.due).toBeGreaterThanOrEqual(t + 120);
+});
 
 // ======================================================
 // TEST 3: GMAIL FAILURE RECOVERY
 // ======================================================
 
-it(
-  'recovers from Gmail API failure when retry becomes due',
+it('recovers from Gmail API failure when retry becomes due', async () => {
+  gmailStatus = 503;
 
-  async () => {
+  await deliver();
 
-    gmailStatus = 503;
+  expect(await owner()).toMatchObject({
+    status: 'FAILED',
+  });
 
-    await deliver();
+  expect(await customer()).toMatchObject({
+    status: 'FAILED',
+  });
 
-    expect(await owner()).toMatchObject({
-      status: 'FAILED'
-    });
+  gmailStatus = 200;
 
-    expect(await customer()).toMatchObject({
-      status: 'FAILED'
-    });
+  await due();
 
-    gmailStatus = 200;
+  await deliver();
 
-    await due();
+  expect(await owner()).toMatchObject({
+    status: 'SENT',
+    attempt_count: 2,
+  });
 
-    await deliver();
-
-    expect(await owner()).toMatchObject({
-      status: 'SENT',
-      attempt_count: 2
-    });
-
-    expect(await customer()).toMatchObject({
-      status: 'SENT',
-      attempts: 2
-    });
-
-  }
-);
+  expect(await customer()).toMatchObject({
+    status: 'SENT',
+    attempts: 2,
+  });
+});
 
 // ======================================================
 // TEST 4: RETRY SCHEDULING
 // ======================================================
 
-it(
-  'skips retry before due time',
+it('skips retry before due time', async () => {
+  oauthStatus = 503;
 
-  async () => {
+  await deliver();
 
-    oauthStatus = 503;
+  mockFetch.mockClear();
 
-    await deliver();
+  await deliver();
 
-    mockFetch.mockClear();
+  expect(mockFetch).not.toHaveBeenCalled();
 
-    await deliver();
+  expect(await customer()).toMatchObject({
+    attempts: 1,
+  });
 
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
-    expect(await customer()).toMatchObject({
-      attempts: 1
-    });
-
-    expect(await owner()).toMatchObject({
-      attempt_count: 1
-    });
-
-  }
-);
+  expect(await owner()).toMatchObject({
+    attempt_count: 1,
+  });
+});
 
 // ======================================================
 // TEST 5: DEAD LETTER AFTER FIVE FAILURES
 // ======================================================
 
-it(
-  'dead letters after five failed attempts',
+it('dead letters after five failed attempts', async () => {
+  oauthStatus = 503;
 
-  async () => {
-
-    oauthStatus = 503;
-
-    for (let i = 0; i < 5; i++) {
-
-      await due();
-
-      await deliver();
-    }
-
-    expect(await owner()).toMatchObject({
-      status: 'DEAD_LETTER',
-      attempt_count: 5
-    });
-
-    expect(await customer()).toMatchObject({
-      status: 'DEAD_LETTER',
-      attempts: 5
-    });
-
-    mockFetch.mockClear();
-
+  for (let i = 0; i < 5; i++) {
     await due();
 
     await deliver();
-
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
   }
-);
+
+  expect(await owner()).toMatchObject({
+    status: 'DEAD_LETTER',
+    attempt_count: 5,
+  });
+
+  expect(await customer()).toMatchObject({
+    status: 'DEAD_LETTER',
+    attempts: 5,
+  });
+
+  mockFetch.mockClear();
+
+  await due();
+
+  await deliver();
+
+  expect(mockFetch).not.toHaveBeenCalled();
+});
 
 // ======================================================
 // TEST 6: DO NOT RESEND SENT NOTIFICATIONS
 // ======================================================
 
-it(
-  'does not resend completed notifications',
+it('does not resend completed notifications', async () => {
+  await deliver();
 
-  async () => {
+  mockFetch.mockClear();
 
-    await deliver();
+  await deliver();
 
-    mockFetch.mockClear();
-
-    await deliver();
-
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
-  }
-);
+  expect(mockFetch).not.toHaveBeenCalled();
+});
 
 // ======================================================
 // TEST 7: CONCURRENT DELIVERY PROTECTION
 // ======================================================
 
-it(
-  'prevents simultaneous claims of the same notification',
+it('prevents simultaneous claims of the same notification', async () => {
+  await Promise.all([deliver(), deliver(), deliver()]);
 
-  async () => {
+  expect(messages).toHaveLength(2);
 
-    await Promise.all([
-      deliver(),
-      deliver(),
-      deliver()
-    ]);
+  expect(await owner()).toMatchObject({
+    status: 'SENT',
+    attempt_count: 1,
+  });
 
-    expect(messages).toHaveLength(2);
-
-    expect(await owner()).toMatchObject({
-      status: 'SENT',
-      attempt_count: 1
-    });
-
-    expect(await customer()).toMatchObject({
-      status: 'SENT',
-      attempts: 1
-    });
-
-  }
-);
+  expect(await customer()).toMatchObject({
+    status: 'SENT',
+    attempts: 1,
+  });
+});
 
 // ======================================================
 // TEST 8: MISSING GMAIL CREDENTIALS
 // ======================================================
 
-it(
-  'skips delivery with missing credentials',
+it('skips delivery with missing credentials', async () => {
+  delete env.GMAIL_REFRESH_TOKEN;
 
-  async () => {
+  await deliver();
 
-    delete env.GMAIL_REFRESH_TOKEN;
+  expect(mockFetch).not.toHaveBeenCalled();
 
-    await deliver();
+  expect(await owner()).toMatchObject({
+    status: 'PENDING',
+    attempt_count: 0,
+  });
 
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
-    expect(await owner()).toMatchObject({
-      status: 'PENDING',
-      attempt_count: 0
-    });
-
-    expect(await customer()).toMatchObject({
-      status: 'PENDING',
-      attempts: 0
-    });
-
-  }
-);
+  expect(await customer()).toMatchObject({
+    status: 'PENDING',
+    attempts: 0,
+  });
+});
 
 // ======================================================
 // TEST 9: INVALID OWNER EMAIL
 // ======================================================
 
-it(
-  'rejects invalid owner recipient configuration',
+it('rejects invalid owner recipient configuration', async () => {
+  env.OWNER_NOTIFICATION_EMAIL = 'invalid';
 
-  async () => {
+  await deliverNotifications(env);
 
-    env.OWNER_NOTIFICATION_EMAIL =
-      'invalid';
+  expect(mockFetch).not.toHaveBeenCalled();
 
-    await deliverNotifications(env);
-
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
-    expect(await owner()).toMatchObject({
-      status: 'PENDING',
-      attempt_count: 0
-    });
-
-  }
-);
+  expect(await owner()).toMatchObject({
+    status: 'PENDING',
+    attempt_count: 0,
+  });
+});
 
 // ======================================================
 // TEST 10: INSECURE CUSTOMER WEBSITE
 // ======================================================
 
-it(
-  'skips insecure customer tracking site',
+it('skips insecure customer tracking site', async () => {
+  env.CUSTOMER_SITE_URL = 'http://example.test';
 
-  async () => {
+  await deliverCustomerNotifications(env);
 
-    env.CUSTOMER_SITE_URL =
-      'http://example.test';
+  expect(mockFetch).not.toHaveBeenCalled();
 
-    await deliverCustomerNotifications(env);
-
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
-    expect(await customer()).toMatchObject({
-      status: 'PENDING',
-      attempts: 0
-    });
-
-  }
-);
+  expect(await customer()).toMatchObject({
+    status: 'PENDING',
+    attempts: 0,
+  });
+});
 
 // ======================================================
 // NEW SECURITY TESTS
@@ -851,37 +702,28 @@ it(
 // TEST 11: MISSING TRACKING HASH
 // ======================================================
 
-it(
-  'does not include private links when tracking credentials are missing',
+it('does not include private links when tracking credentials are missing', async () => {
+  await removeTracking();
 
-  async () => {
+  await deliverCustomerNotifications(env);
 
-    await removeTracking();
+  expect(await customer()).toMatchObject({
+    status: 'SENT',
+    attempts: 1,
+  });
 
-    await deliverCustomerNotifications(env);
+  expect(messages).toHaveLength(1);
 
-    expect(await customer()).toMatchObject({
-      status: 'SENT',
-      attempts: 1
-    });
-
-    expect(messages).toHaveLength(1);
-
-    expectUnavailableTracking(customerMessage());
-
-  }
-);
+  expectUnavailableTracking(customerMessage());
+});
 
 // ======================================================
 // TEST 12: MISMATCHED TRACKING HASH
 // ======================================================
 
-it(
-  'does not include private links when stored tracking hash is invalid',
-
-  async () => {
-
-    await env.DB.prepare(`
+it('does not include private links when stored tracking hash is invalid', async () => {
+  await env.DB.prepare(
+    `
       UPDATE bookings
 
       SET
@@ -895,181 +737,136 @@ it(
         )
 
       WHERE id = ?
-    `)
-      .bind(
-        'b'.repeat(64),
-        bookingId
-      )
-      .run();
+    `,
+  )
+    .bind('b'.repeat(64), bookingId)
+    .run();
 
-    await deliverCustomerNotifications(env);
+  await deliverCustomerNotifications(env);
 
-    expect(await customer()).toMatchObject({
-      status: 'SENT',
-      attempts: 1
-    });
+  expect(await customer()).toMatchObject({
+    status: 'SENT',
+    attempts: 1,
+  });
 
-    expectUnavailableTracking(customerMessage());
-
-  }
-);
+  expectUnavailableTracking(customerMessage());
+});
 
 // ======================================================
 // TEST 13: EXPIRED TRACKING CREDENTIALS
 // ======================================================
 
-it(
-  'does not distribute expired tracking credentials',
+it('does not distribute expired tracking credentials', async () => {
+  // Advance application time beyond the
+  // tracking validity period without changing
+  // the system clock or production database.
 
-  async () => {
+  const future = Date.now() + 40 * 24 * 60 * 60 * 1000;
 
-    // Advance application time beyond the
-    // tracking validity period without changing
-    // the system clock or production database.
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(future);
 
-    const future =
-      Date.now() +
-      40 * 24 * 60 * 60 * 1000;
+  try {
+    await deliverCustomerNotifications(env);
 
-    const clock = vi.spyOn(
-      Date,
-      'now'
-    ).mockReturnValue(future);
+    expect(await customer()).toMatchObject({
+      status: 'SENT',
+      attempts: 1,
+    });
 
-    try {
-
-      await deliverCustomerNotifications(env);
-
-      expect(await customer()).toMatchObject({
-        status: 'SENT',
-        attempts: 1
-      });
-
-      expectUnavailableTracking(customerMessage());
-
-    } finally {
-
-      clock.mockRestore();
-    }
-
+    expectUnavailableTracking(customerMessage());
+  } finally {
+    clock.mockRestore();
   }
-);
+});
 
 // ======================================================
 // TEST 14: INVALID RECOVERY LINK SUPPRESSION
 // ======================================================
 
-it(
-  'dead letters recovery emails when tracking credentials are invalid',
+it('dead letters recovery emails when tracking credentials are invalid', async () => {
+  // Deliver original booking notification.
 
-  async () => {
+  await deliverCustomerNotifications(env);
 
-    // Deliver original booking notification.
+  messages.length = 0;
 
-    await deliverCustomerNotifications(env);
+  mockFetch.mockClear();
 
-    messages.length = 0;
+  // Remove tracking credentials.
 
-    mockFetch.mockClear();
+  await removeTracking();
 
-    // Remove tracking credentials.
+  const recoveryId = await queueRecovery();
 
-    await removeTracking();
+  await deliverCustomerNotifications(env);
 
-    const recoveryId = await queueRecovery();
+  expect(await recoveryStatus(recoveryId)).toMatchObject({
+    status: 'DEAD_LETTER',
+    attempts: 1,
+  });
 
-    await deliverCustomerNotifications(env);
+  expect(messages).toHaveLength(0);
 
-    expect(
-      await recoveryStatus(recoveryId)
-    ).toMatchObject({
-      status: 'DEAD_LETTER',
-      attempts: 1
-    });
-
-    expect(messages).toHaveLength(0);
-
-    expect(mockFetch)
-      .not.toHaveBeenCalled();
-
-  }
-);
+  expect(mockFetch).not.toHaveBeenCalled();
+});
 
 // ======================================================
 // TEST 15: VALID RECOVERY EMAIL
 // ======================================================
 
-it(
-  'delivers recovery emails containing valid private tracking links',
+it('delivers recovery emails containing valid private tracking links', async () => {
+  await deliverCustomerNotifications(env);
 
-  async () => {
+  messages.length = 0;
 
-    await deliverCustomerNotifications(env);
+  mockFetch.mockClear();
 
-    messages.length = 0;
+  const recoveryId = await queueRecovery();
 
-    mockFetch.mockClear();
+  await deliverCustomerNotifications(env);
 
-    const recoveryId = await queueRecovery();
+  expect(await recoveryStatus(recoveryId)).toMatchObject({
+    status: 'SENT',
+    attempts: 1,
+  });
 
-    await deliverCustomerNotifications(env);
+  expect(messages).toHaveLength(1);
 
-    expect(
-      await recoveryStatus(recoveryId)
-    ).toMatchObject({
-      status: 'SENT',
-      attempts: 1
-    });
-
-    expect(messages).toHaveLength(1);
-
-    const message = customerMessage();
-    expect(message.text).toContain('Your Private Booking Link');
-    expect(message.html).toContain('Your Private Booking Link');
-    expectValidTracking(message);
-
-  }
-);
+  const message = customerMessage();
+  expect(message.text).toContain('Your Private Booking Link');
+  expect(message.html).toContain('Your Private Booking Link');
+  expectValidTracking(message);
+});
 
 // ======================================================
 // TEST 16: INVALID WEBSITE URL CONFIGURATION
 // ======================================================
 
-it(
-  'rejects malformed and unsafe customer website URLs',
+it('rejects malformed and unsafe customer website URLs', async () => {
+  const invalidUrls = [
+    'not-a-valid-url',
 
-  async () => {
+    'ftp://example.test',
 
-    const invalidUrls = [
+    'http://example.test',
 
-      'not-a-valid-url',
+    'https://user:password@example.test',
 
-      'ftp://example.test',
+    'https://example.test/?query=value',
 
-      'http://example.test',
+    'https://example.test/#fragment',
+  ];
 
-      'https://user:password@example.test',
+  for (const url of invalidUrls) {
+    env.CUSTOMER_SITE_URL = url;
 
-      'https://example.test/?query=value',
+    await deliverCustomerNotifications(env);
 
-      'https://example.test/#fragment'
+    expect(mockFetch).not.toHaveBeenCalled();
 
-    ];
-
-    for (const url of invalidUrls) {
-
-      env.CUSTOMER_SITE_URL = url;
-
-      await deliverCustomerNotifications(env);
-
-      expect(mockFetch)
-        .not.toHaveBeenCalled();
-
-      expect(await customer()).toMatchObject({
-        status: 'PENDING',
-        attempts: 0
-      });
-    }
-
+    expect(await customer()).toMatchObject({
+      status: 'PENDING',
+      attempts: 0,
+    });
   }
-);
+});

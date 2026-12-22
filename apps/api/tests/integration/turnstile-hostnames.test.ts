@@ -2,19 +2,17 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import {
   allowedTurnstileHosts,
-  verifyPublicTurnstile
+  verifyPublicTurnstile,
 } from '../../src/domain/turnstile';
 
-import type {
-  BookingBindings
-} from '../../src/domain/public-booking';
+import type { BookingBindings } from '../../src/domain/public-booking';
 
 const oldHost = 'himalayan-ride-5nu.pages.dev';
 const newHost = 'laadlitravels.pages.dev';
 
 const env = {
   TURNSTILE_SECRET_KEY: 'mock-production-secret',
-  TURNSTILE_HOSTNAME: `${oldHost},${newHost}`
+  TURNSTILE_HOSTNAME: `${oldHost},${newHost}`,
 } as BookingBindings;
 
 function request(host: string) {
@@ -24,19 +22,19 @@ function request(host: string) {
 function mockVerification(
   hostname: string,
   action = 'contact',
-  success = true
+  success = true,
 ) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-    new Response(
-      JSON.stringify({ success, hostname, action }),
-      {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success, hostname, action }), {
         status: 200,
         headers: {
-          'Content-Type': 'application/json'
-        }
-      }
-    )
-  ));
+          'Content-Type': 'application/json',
+        },
+      }),
+    ),
+  );
 }
 
 afterEach(() => {
@@ -45,12 +43,9 @@ afterEach(() => {
 });
 
 describe('Production Turnstile hostname migration', () => {
-
   it('parses and normalizes allowed hostnames', () => {
     expect(
-      allowedTurnstileHosts(
-        ` ${oldHost}, ${newHost.toUpperCase()} `
-      )
+      allowedTurnstileHosts(` ${oldHost}, ${newHost.toUpperCase()} `),
     ).toEqual([oldHost, newHost]);
   });
 
@@ -58,9 +53,7 @@ describe('Production Turnstile hostname migration', () => {
     mockVerification(oldHost);
 
     await expect(
-      verifyPublicTurnstile(
-        env, request(oldHost), 'contact', 'token'
-      )
+      verifyPublicTurnstile(env, request(oldHost), 'contact', 'token'),
     ).resolves.toBeUndefined();
   });
 
@@ -68,9 +61,7 @@ describe('Production Turnstile hostname migration', () => {
     mockVerification(newHost);
 
     await expect(
-      verifyPublicTurnstile(
-        env, request(newHost), 'contact', 'token'
-      )
+      verifyPublicTurnstile(env, request(newHost), 'contact', 'token'),
     ).resolves.toBeUndefined();
   });
 
@@ -83,8 +74,8 @@ describe('Production Turnstile hostname migration', () => {
         env,
         request('unknown.example.com'),
         'contact',
-        'token'
-      )
+        'token',
+      ),
     ).rejects.toMatchObject({ status: 503 });
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -94,9 +85,7 @@ describe('Production Turnstile hostname migration', () => {
     mockVerification(oldHost);
 
     await expect(
-      verifyPublicTurnstile(
-        env, request(newHost), 'contact', 'token'
-      )
+      verifyPublicTurnstile(env, request(newHost), 'contact', 'token'),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -104,9 +93,7 @@ describe('Production Turnstile hostname migration', () => {
     mockVerification(newHost, 'review');
 
     await expect(
-      verifyPublicTurnstile(
-        env, request(newHost), 'contact', 'token'
-      )
+      verifyPublicTurnstile(env, request(newHost), 'contact', 'token'),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -114,23 +101,18 @@ describe('Production Turnstile hostname migration', () => {
     mockVerification(newHost, 'contact', false);
 
     await expect(
-      verifyPublicTurnstile(
-        env, request(newHost), 'contact', 'token'
-      )
+      verifyPublicTurnstile(env, request(newHost), 'contact', 'token'),
     ).rejects.toMatchObject({ status: 400 });
   });
 
   it('rejects the test secret in production', async () => {
     const testEnv = {
       ...env,
-      TURNSTILE_SECRET_KEY:
-        '1x0000000000000000000000000000000AA'
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
     };
 
     await expect(
-      verifyPublicTurnstile(
-        testEnv, request(newHost), 'contact', 'token'
-      )
+      verifyPublicTurnstile(testEnv, request(newHost), 'contact', 'token'),
     ).rejects.toMatchObject({ status: 503 });
   });
 
@@ -140,8 +122,7 @@ describe('Production Turnstile hostname migration', () => {
     const localEnv = {
       ...env,
       TURNSTILE_HOSTNAME: 'localhost',
-      TURNSTILE_SECRET_KEY:
-        '1x0000000000000000000000000000000AA'
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
     };
 
     await expect(
@@ -149,8 +130,8 @@ describe('Production Turnstile hostname migration', () => {
         localEnv,
         new Request('http://127.0.0.1/api/v1/contact'),
         'contact',
-        'token'
-      )
+        'token',
+      ),
     ).resolves.toBeUndefined();
   });
 });

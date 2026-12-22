@@ -14,11 +14,16 @@ const routeDestinations = Object.fromEntries(
   privatePage
 >
   <p id="booking-unavailable" class="notice mb-6">
-    Requests are subject to owner review; a request is not a confirmed reservation.
+    Requests are subject to owner review; a request is not a confirmed
+    reservation.
   </p>
   <div class="booking-grid">
     <BookingDraft client:load destinations={routeDestinations} />
-    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <script
+      is:inline
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+      async
+      defer></script>
     <aside class="prose">
       <CalendarDays size={29} className="text-forest" aria-hidden="true" />
       <h2>Trip confirmation</h2>

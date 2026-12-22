@@ -1,4 +1,3 @@
-
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
@@ -44,16 +43,13 @@ export default defineConfig({
         "object-src 'none'",
         "form-action 'self'",
         "connect-src 'self' https://challenges.cloudflare.com",
-        "frame-src https://challenges.cloudflare.com",
+        'frame-src https://challenges.cloudflare.com',
         "img-src 'self' data:",
         "font-src 'self'",
       ],
 
       scriptDirective: {
-        resources: [
-          "'self'",
-          "https://challenges.cloudflare.com",
-        ],
+        resources: ["'self'", 'https://challenges.cloudflare.com'],
       },
     },
   },

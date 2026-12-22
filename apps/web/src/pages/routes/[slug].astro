@@ -19,17 +19,21 @@ const { place } = Astro.props;
   parent={{ label: 'Popular routes', href: '/routes' }}
 >
   <div class="route-detail">
-    {place.source && <figure class="route-image">
-      <img
-        src={`/images/${place.slug}-wide.webp`}
-        srcset={`/images/${place.slug}.webp 640w, /images/${place.slug}-wide.webp 1140w`}
-        sizes="(max-width: 760px) 94vw, 52vw"
-        width="1140"
-        height="630"
-        alt={place.alt}
-        decoding="async"
-      />
-    </figure>}
+    {
+      place.source && (
+        <figure class="route-image">
+          <img
+            src={`/images/${place.slug}-wide.webp`}
+            srcset={`/images/${place.slug}.webp 640w, /images/${place.slug}-wide.webp 1140w`}
+            sizes="(max-width: 760px) 94vw, 52vw"
+            width="1140"
+            height="630"
+            alt={place.alt}
+            decoding="async"
+          />
+        </figure>
+      )
+    }
     <section class="prose">
       <h2>Plan your {place.name} trip</h2>
       <p>

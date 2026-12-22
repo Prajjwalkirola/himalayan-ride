@@ -7,7 +7,7 @@ import {
   trackingConfigured,
   validateStoredTracking,
   secureEqual,
-  type TrackingRecord
+  type TrackingRecord,
 } from './tracking-security';
 
 // ======================================================
@@ -25,30 +25,15 @@ const MAX_REQUEST_SIZE = 16384;
 // ======================================================
 
 const str = (x: unknown, max = 200): string => {
-
-  if (
-    typeof x !== 'string' ||
-    !x.trim() ||
-    x.length > max
-  ) {
+  if (typeof x !== 'string' || !x.trim() || x.length > max) {
     throw Error('Invalid field');
   }
 
   return x.trim();
 };
 
-const num = (
-  x: unknown,
-  min: number,
-  max: number
-): number => {
-
-  if (
-    typeof x !== 'number' ||
-    !Number.isSafeInteger(x) ||
-    x < min ||
-    x > max
-  ) {
+const num = (x: unknown, min: number, max: number): number => {
+  if (typeof x !== 'number' || !Number.isSafeInteger(x) || x < min || x > max) {
     throw Error('Invalid number');
   }
 
@@ -56,7 +41,6 @@ const num = (
 };
 
 const email = (x: unknown): string => {
-
   const s = str(x, 254);
 
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s)) {
@@ -71,16 +55,11 @@ const email = (x: unknown): string => {
 // ======================================================
 
 export async function moduleInput(
-  req: Request
+  req: Request,
 ): Promise<Record<string, unknown>> {
-
   if (
-    req.headers.get('Origin') !==
-      new URL(req.url).origin ||
-
-    !req.headers
-      .get('Content-Type')
-      ?.startsWith('application/json')
+    req.headers.get('Origin') !== new URL(req.url).origin ||
+    !req.headers.get('Content-Type')?.startsWith('application/json')
   ) {
     throw Error('Invalid request');
   }
@@ -97,7 +76,6 @@ export async function moduleInput(
   const decoder = new TextDecoder();
 
   while (true) {
-
     const part = await reader.read();
 
     if (part.done) {
@@ -107,36 +85,23 @@ export async function moduleInput(
     size += part.value.byteLength;
 
     if (size > MAX_REQUEST_SIZE) {
-
       await reader.cancel();
 
       throw Error('Too large');
     }
 
-    text += decoder.decode(
-      part.value,
-      { stream: true }
-    );
+    text += decoder.decode(part.value, { stream: true });
   }
 
   let x: unknown;
 
   try {
-
-    x = JSON.parse(
-      text + decoder.decode()
-    );
-
+    x = JSON.parse(text + decoder.decode());
   } catch {
-
     throw Error('Invalid JSON');
   }
 
-  if (
-    !x ||
-    typeof x !== 'object' ||
-    Array.isArray(x)
-  ) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) {
     throw Error('Invalid request');
   }
 
@@ -147,11 +112,7 @@ export async function moduleInput(
 // PUBLIC MODULES
 // ======================================================
 
-export async function publicModule(
-  env: BookingBindings,
-  req: Request
-) {
-
+export async function publicModule(env: BookingBindings, req: Request) {
   const x = await moduleInput(req);
 
   const db = env.DB;
@@ -160,27 +121,24 @@ export async function publicModule(
   // Public request rate limiting
   // ----------------------------------------------------
 
-  const ip =
-    req.headers.get('CF-Connecting-IP') ||
-    'local';
+  const ip = req.headers.get('CF-Connecting-IP') || 'local';
 
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(ip)
+    new TextEncoder().encode(ip),
   );
 
-  const key = Array.from(
-    new Uint8Array(digest),
-    b => b.toString(16).padStart(2, '0')
+  const key = Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, '0'),
   ).join('');
 
   const now = Math.floor(Date.now() / 1000);
 
-  const window = Math.floor(
-    now / RATE_LIMIT_WINDOW
-  );
+  const window = Math.floor(now / RATE_LIMIT_WINDOW);
 
-  const limit = await db.prepare(`
+  const limit = await db
+    .prepare(
+      `
     INSERT INTO public_limits
     VALUES (?, ?, 1)
 
@@ -196,7 +154,8 @@ export async function publicModule(
       window = excluded.window
 
     RETURNING count
-  `)
+  `,
+    )
     .bind(key, window)
     .first<number>('count');
 
@@ -204,7 +163,13 @@ export async function publicModule(
     throw Error('Rate limit');
   }
 
-  if (x.action !== 'photo' && x.action !== 'contact' && x.action !== 'recover' && x.action !== 'review') throw Error('Unknown action');
+  if (
+    x.action !== 'photo' &&
+    x.action !== 'contact' &&
+    x.action !== 'recover' &&
+    x.action !== 'review'
+  )
+    throw Error('Unknown action');
   await verifyPublicTurnstile(env, req, x.action, x.turnstileToken);
 
   // ====================================================
@@ -212,20 +177,18 @@ export async function publicModule(
   // ====================================================
 
   if (x.action === 'recover') {
-
     const ref = str(x.reference, 40);
     const mail = email(x.email);
 
     // Generic response prevents booking enumeration.
 
-    if (
-      !trackingConfigured(env) ||
-      !/^HR-[A-F0-9]{24}$/.test(ref)
-    ) {
+    if (!trackingConfigured(env) || !/^HR-[A-F0-9]{24}$/.test(ref)) {
       return;
     }
 
-    const booking = await db.prepare(`
+    const booking = await db
+      .prepare(
+        `
       SELECT
         id,
         created_at,
@@ -239,34 +202,31 @@ export async function publicModule(
 
       WHERE public_reference = ?
         AND lower(customer_email) = lower(?)
-    `)
+    `,
+      )
       .bind(ref, mail)
-      .first<TrackingRecord & {
-        id: string;
-      }>();
+      .first<
+        TrackingRecord & {
+          id: string;
+        }
+      >();
 
     if (!booking) {
       return;
     }
 
-    const token = await trackingToken(
-      env,
-      ref
-    );
+    const token = await trackingToken(env, ref);
 
-    if (
-      !await validateStoredTracking(
-        booking,
-        token
-      )
-    ) {
+    if (!(await validateStoredTracking(booking, token))) {
       return;
     }
 
     // Atomic recovery notification insertion.
     // Prevent repeated emails for the same booking.
 
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       INSERT INTO customer_outbox (
         id,
         booking_id,
@@ -324,7 +284,8 @@ export async function publicModule(
               OR n.due > unixepoch() - ?
             )
         )
-    `)
+    `,
+      )
       .bind(
         crypto.randomUUID(),
         now,
@@ -332,7 +293,7 @@ export async function publicModule(
         mail,
         booking.tracking_token_hash,
         TRACKING_PERIOD,
-        RECOVERY_COOLDOWN
+        RECOVERY_COOLDOWN,
       )
       .run();
 
@@ -344,7 +305,6 @@ export async function publicModule(
   // ====================================================
 
   if (x.action === 'review') {
-
     const ref = str(x.reference, 40);
     const token = str(x.token, 64);
 
@@ -356,16 +316,15 @@ export async function publicModule(
       throw Error('Invalid link');
     }
 
-    const expected = await trackingToken(
-      env,
-      ref
-    );
+    const expected = await trackingToken(env, ref);
 
     if (!secureEqual(token, expected)) {
       throw Error('Invalid link');
     }
 
-    const booking = await db.prepare(`
+    const booking = await db
+      .prepare(
+        `
       SELECT
         id,
         created_at,
@@ -380,20 +339,16 @@ export async function publicModule(
       WHERE public_reference = ?
 
         AND status = 'COMPLETED'
-    `)
-      .bind(ref)
-      .first<TrackingRecord & {
-        id: string;
-      }>();
-
-    if (
-      !booking ||
-
-      !await validateStoredTracking(
-        booking,
-        token
+    `,
       )
-    ) {
+      .bind(ref)
+      .first<
+        TrackingRecord & {
+          id: string;
+        }
+      >();
+
+    if (!booking || !(await validateStoredTracking(booking, token))) {
       throw Error('Not eligible');
     }
 
@@ -404,7 +359,9 @@ export async function publicModule(
     // Only completed bookings can submit one review.
     // Recheck security conditions during insertion.
 
-    const inserted = await db.prepare(`
+    const inserted = await db
+      .prepare(
+        `
       INSERT INTO customer_reviews (
         booking_id,
         rating,
@@ -446,22 +403,20 @@ export async function publicModule(
         )
 
       RETURNING booking_id
-    `)
+    `,
+      )
       .bind(
         rating,
         body,
         booking.id,
         booking.tracking_token_hash,
         TRACKING_PERIOD,
-        booking.id
+        booking.id,
       )
       .first();
 
     if (!inserted) {
-
-      throw Error(
-        'Review unavailable or already submitted'
-      );
+      throw Error('Review unavailable or already submitted');
     }
 
     return;
@@ -472,20 +427,13 @@ export async function publicModule(
   // ====================================================
 
   if (x.action === 'photo') {
+    const start = num(x.start, now, now + 63072000);
 
-    const start = num(
-      x.start,
-      now,
-      now + 63072000
-    );
+    const end = num(x.end, start + 1, start + 604800);
 
-    const end = num(
-      x.end,
-      start + 1,
-      start + 604800
-    );
-
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       INSERT INTO photo_requests (
         id,
         name,
@@ -499,7 +447,8 @@ export async function publicModule(
       )
 
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
+    `,
+      )
       .bind(
         crypto.randomUUID(),
         str(x.name),
@@ -510,9 +459,7 @@ export async function publicModule(
         start,
         end,
 
-        typeof x.notes === 'string'
-          ? x.notes.slice(0, 1000)
-          : ''
+        typeof x.notes === 'string' ? x.notes.slice(0, 1000) : '',
       )
       .run();
 
@@ -524,8 +471,9 @@ export async function publicModule(
   // ====================================================
 
   if (x.action === 'contact') {
-
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       INSERT INTO contact_inquiries (
         id,
         name,
@@ -534,13 +482,9 @@ export async function publicModule(
       )
 
       VALUES (?, ?, ?, ?)
-    `)
-      .bind(
-        crypto.randomUUID(),
-        str(x.name),
-        email(x.email),
-        str(x.body, 2000)
+    `,
       )
+      .bind(crypto.randomUUID(), str(x.name), email(x.email), str(x.body, 2000))
       .run();
 
     return;
@@ -553,65 +497,63 @@ export async function publicModule(
 // ADMIN MODULES
 // ======================================================
 
-export async function adminModule(
-  db: D1Database,
-  x: Record<string, unknown>
-) {
-
+export async function adminModule(db: D1Database, x: Record<string, unknown>) {
   const id =
-    typeof x.id === 'string' && x.id
-      ? str(x.id, 100)
-      : crypto.randomUUID();
+    typeof x.id === 'string' && x.id ? str(x.id, 100) : crypto.randomUUID();
 
   // ====================================================
   // 5. TOUR PACKAGE MANAGEMENT
   // ====================================================
 
   if (x.action === 'package') {
+    const price = x.price === null ? null : num(x.price, 0, 100000000);
 
-    const price =
-      x.price === null
-        ? null
-        : num(x.price, 0, 100000000);
+    const advance = num(x.advance ?? 0, 0, price ?? 0);
 
-    const advance = num(
-      x.advance ?? 0,
-      0,
-      price ?? 0
-    );
-
-    const hours = num(
-      x.hours ?? 0,
-      0,
-      720
-    );
+    const hours = num(x.hours ?? 0, 0, 720);
 
     const pickup =
-      typeof x.pickup === 'string'
-        ? x.pickup.trim().slice(0, 120)
-        : '';
+      typeof x.pickup === 'string' ? x.pickup.trim().slice(0, 120) : '';
 
     const category = x.category ?? 'POPULAR';
-    if (category !== 'POPULAR' && category !== 'SPECIAL' && category !== 'SEASONAL') throw Error('Invalid category');
-    const optionalText = (value: unknown, max: number) => value == null || value === '' ? '' : str(value, max);
-    const images = optionalText(x.imagePaths, 800).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    if (images.length > 6 || images.some(s => !/^\/images\/[a-zA-Z0-9/_-]+\.(webp|png|jpe?g)$/.test(s) && !/^\/api\/v1\/portfolio\/image\/[a-zA-Z0-9_-]+$/.test(s))) throw Error('Use local images or approved published portfolio image paths');
-    const from = x.visibleFrom == null ? null : num(x.visibleFrom, 0, 253402300799);
-    const until = x.visibleUntil == null ? null : num(x.visibleUntil, 0, 253402300799);
-    if (from !== null && until !== null && until <= from) throw Error('Invalid visibility dates');
+    if (
+      category !== 'POPULAR' &&
+      category !== 'SPECIAL' &&
+      category !== 'SEASONAL'
+    )
+      throw Error('Invalid category');
+    const optionalText = (value: unknown, max: number) =>
+      value == null || value === '' ? '' : str(value, max);
+    const images = optionalText(x.imagePaths, 800)
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (
+      images.length > 6 ||
+      images.some(
+        (s) =>
+          !/^\/images\/[a-zA-Z0-9/_-]+\.(webp|png|jpe?g)$/.test(s) &&
+          !/^\/api\/v1\/portfolio\/image\/[a-zA-Z0-9_-]+$/.test(s),
+      )
+    )
+      throw Error(
+        'Use local images or approved published portfolio image paths',
+      );
+    const from =
+      x.visibleFrom == null ? null : num(x.visibleFrom, 0, 253402300799);
+    const until =
+      x.visibleUntil == null ? null : num(x.visibleUntil, 0, 253402300799);
+    if (from !== null && until !== null && until <= from)
+      throw Error('Invalid visibility dates');
     const auto = x.auto === true;
 
-    if (
-      auto &&
-      (!price || !hours || !pickup)
-    ) {
-
-      throw Error(
-        'Fixed fare requires pickup, duration and positive price'
-      );
+    if (auto && (!price || !hours || !pickup)) {
+      throw Error('Fixed fare requires pickup, duration and positive price');
     }
 
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       INSERT INTO tour_packages (
         id,
         title,
@@ -654,7 +596,8 @@ export async function adminModule(
         itinerary=excluded.itinerary, inclusions=excluded.inclusions, exclusions=excluded.exclusions,
         before_you_go=excluded.before_you_go, season_label=excluded.season_label,
         visible_from=excluded.visible_from, visible_until=excluded.visible_until
-    `)
+    `,
+      )
       .bind(
         id,
         str(x.title, 120),
@@ -665,9 +608,16 @@ export async function adminModule(
         pickup,
         hours,
         auto ? 1 : 0,
-        advance, category, images.join('\n'), optionalText(x.itinerary, 2000),
-        optionalText(x.inclusions, 1000), optionalText(x.exclusions, 1000),
-        optionalText(x.beforeYouGo, 1000), optionalText(x.seasonLabel, 100), from, until
+        advance,
+        category,
+        images.join('\n'),
+        optionalText(x.itinerary, 2000),
+        optionalText(x.inclusions, 1000),
+        optionalText(x.exclusions, 1000),
+        optionalText(x.beforeYouGo, 1000),
+        optionalText(x.seasonLabel, 100),
+        from,
+        until,
       )
       .run();
 
@@ -679,33 +629,29 @@ export async function adminModule(
   // ====================================================
 
   if (x.action === 'vehicle') {
+    const capacity = num(x.capacity, 1, 99);
 
-    const capacity = num(
-      x.capacity,
-      1,
-      99
-    );
+    const status = x.active === true ? 'ACTIVE' : 'INACTIVE';
 
-    const status =
-      x.active === true
-        ? 'ACTIVE'
-        : 'INACTIVE';
-
-    const existing = await db.prepare(`
+    const existing = await db
+      .prepare(
+        `
       SELECT id
 
       FROM vehicles
 
       WHERE id = ?
-    `)
+    `,
+      )
       .bind(id)
       .first();
 
     // Update existing vehicle.
 
     if (existing) {
-
-      const changed = await db.prepare(`
+      const changed = await db
+        .prepare(
+          `
         UPDATE vehicles
 
         SET
@@ -744,7 +690,8 @@ export async function adminModule(
           )
 
         RETURNING id
-      `)
+      `,
+        )
         .bind(
           str(x.title, 120),
           str(x.manufacturer, 100),
@@ -754,22 +701,19 @@ export async function adminModule(
           status,
           num(x.turnaround, 0, 10080),
           id,
-          id
+          id,
         )
         .first();
 
       if (!changed) {
-
-        throw Error(
-          'Active reservations prevent editing'
-        );
+        throw Error('Active reservations prevent editing');
       }
-
     } else {
-
       // Create a new vehicle.
 
-      await db.prepare(`
+      await db
+        .prepare(
+          `
         INSERT INTO vehicles (
           id,
           display_name,
@@ -787,7 +731,8 @@ export async function adminModule(
           'VERIFIED',
           ?, ?
         )
-      `)
+      `,
+        )
         .bind(
           id,
           str(x.title, 120),
@@ -796,7 +741,7 @@ export async function adminModule(
           capacity + 1,
           capacity,
           status,
-          num(x.turnaround, 0, 10080)
+          num(x.turnaround, 0, 10080),
         )
         .run();
     }
@@ -809,10 +754,11 @@ export async function adminModule(
   // ====================================================
 
   if (x.action === 'photo-status') {
-
     const to = str(x.status);
 
-    const changed = await db.prepare(`
+    const changed = await db
+      .prepare(
+        `
       UPDATE photo_requests
 
       SET status = ?
@@ -851,18 +797,12 @@ export async function adminModule(
         )
 
       RETURNING id
-    `)
-      .bind(
-        to,
-        id,
-        to,
-        to,
-        to
+    `,
       )
+      .bind(to, id, to, to, to)
       .first();
 
     if (!changed) {
-
       throw Error('Invalid transition');
     }
 
@@ -874,20 +814,13 @@ export async function adminModule(
   // ====================================================
 
   if (x.action === 'photo-block') {
+    const start = num(x.start, 0, 253402300799);
 
-    const start = num(
-      x.start,
-      0,
-      253402300799
-    );
+    const end = num(x.end, start + 1, 253402300799);
 
-    const end = num(
-      x.end,
-      start + 1,
-      253402300799
-    );
-
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       INSERT INTO photo_requests (
         id,
         name,
@@ -911,12 +844,9 @@ export async function adminModule(
         ?,
         'BLOCKED'
       )
-    `)
-      .bind(
-        id,
-        start,
-        end
+    `,
       )
+      .bind(id, start, end)
       .run();
 
     return;
@@ -927,18 +857,17 @@ export async function adminModule(
   // ====================================================
 
   if (x.action === 'review-publish') {
-
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       UPDATE customer_reviews
 
       SET published = ?
 
       WHERE booking_id = ?
-    `)
-      .bind(
-        x.published === true ? 1 : 0,
-        id
+    `,
       )
+      .bind(x.published === true ? 1 : 0, id)
       .run();
 
     return;

@@ -10,9 +10,11 @@ This is an incomplete source package based exclusively on the owner's original a
 6. Run `pnpm dev` to preview locally.
 
 ## Production preparation (not a launch approval)
+
 Create separate D1 databases for preview and production, replace UUID placeholders in `apps/api/wrangler.deploy.jsonc`, and confirm the Pages service binding matches the deployed Worker name. Set Gmail secrets using Wrangler secret commands for the production environment, not public frontend variables. The example production Worker configuration includes a five-minute cron for notifications. Confirm Gmail OAuth scope `https://www.googleapis.com/auth/gmail.send`, consent configuration and refresh-token validity. Verify actual free-tier quotas before deployment.
 
 ## Remaining blockers
+
 - Owner authentication, admin API and functional dashboard.
 - Public booking, availability, inquiries, tracking, quote acceptance and spam protection.
 - Real vehicle capacity, contact details, policies and owner-approved photos.
@@ -20,4 +22,5 @@ Create separate D1 databases for preview and production, replace UUID placeholde
 - Notification processor requires review and tests (including retries and duplicate delivery); no exactly-once delivery guarantee.
 
 ## Checks executed in this environment
+
 Both existing SQL migrations executed successfully on Python SQLite with foreign keys enabled. Integrity check returned `ok`; foreign-key check returned no rows. Setup script created all three files successfully. pnpm installation was blocked by npm registry DNS/network failure; no full build or automated application tests were executed. SQLite checks are not a substitute for Wrangler/D1 tests.

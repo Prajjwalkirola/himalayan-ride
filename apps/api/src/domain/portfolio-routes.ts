@@ -15,20 +15,15 @@ import {
   deletePortfolioPhoto,
   publicPortfolio,
   portfolioImage,
-  type PortfolioBindings
+  type PortfolioBindings,
 } from './portfolio';
 
 const router = new Hono<{
   Bindings: BookingBindings & PortfolioBindings;
 }>();
 
-async function readBody(
-  request: Request,
-  limit: number
-): Promise<Uint8Array> {
-  const length = Number(
-    request.headers.get('Content-Length') ?? 0
-  );
+async function readBody(request: Request, limit: number): Promise<Uint8Array> {
+  const length = Number(request.headers.get('Content-Length') ?? 0);
 
   if (length > limit) {
     throw new PortfolioError('Request too large.', 413);
@@ -72,12 +67,12 @@ async function readBody(
   return result;
 }
 
-async function jsonInput(
-  request: Request
-): Promise<Record<string, unknown>> {
+async function jsonInput(request: Request): Promise<Record<string, unknown>> {
   if (
-    !request.headers.get('Content-Type')
-      ?.toLowerCase().startsWith('application/json')
+    !request.headers
+      .get('Content-Type')
+      ?.toLowerCase()
+      .startsWith('application/json')
   ) {
     throw new PortfolioError('JSON required.', 415);
   }
@@ -91,11 +86,7 @@ async function jsonInput(
     throw new PortfolioError('Invalid JSON.');
   }
 
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    Array.isArray(input)
-  ) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new PortfolioError('Invalid request.');
   }
 
@@ -106,7 +97,7 @@ router.onError((error, c) => {
   if (error instanceof PortfolioError) {
     return c.json(
       { error: error.message },
-      error.status as ContentfulStatusCode
+      error.status as ContentfulStatusCode,
     );
   }
 
@@ -114,20 +105,17 @@ router.onError((error, c) => {
     return c.json({ error: error.message }, 400);
   }
 
-  return c.json(
-    { error: 'Portfolio service unavailable.' },
-    503
-  );
+  return c.json({ error: 'Portfolio service unavailable.' }, 503);
 });
 
 // Admin routes rely on the existing parent application's
 // session authentication and same-origin middleware.
 
-router.get('/api/v1/admin/portfolio', async c => {
+router.get('/api/v1/admin/portfolio', async (c) => {
   return c.json(await portfolioOverview(c.env));
 });
 
-router.post('/api/v1/admin/portfolio', async c => {
+router.post('/api/v1/admin/portfolio', async (c) => {
   const input = await jsonInput(c.req.raw);
 
   switch (input.action) {
@@ -151,7 +139,7 @@ router.post('/api/v1/admin/portfolio', async c => {
   }
 });
 
-router.post('/api/v1/admin/portfolio/upload', async c => {
+router.post('/api/v1/admin/portfolio/upload', async (c) => {
   const contentType = c.req.header('Content-Type') ?? '';
 
   if (!/^multipart\/form-data;/i.test(contentType)) {
@@ -163,7 +151,7 @@ router.post('/api/v1/admin/portfolio/upload', async c => {
   const request = new Request(c.req.url, {
     method: 'POST',
     headers: { 'Content-Type': contentType },
-    body: new Uint8Array(bytes)
+    body: new Uint8Array(bytes),
   });
 
   let form: FormData;
@@ -182,23 +170,20 @@ router.post('/api/v1/admin/portfolio/upload', async c => {
     file.size < 20 ||
     file.size > 1048576
   ) {
-    return c.json(
-      { error: 'A valid WebP image up to 1 MB is required.' },
-      400
-    );
+    return c.json({ error: 'A valid WebP image up to 1 MB is required.' }, 400);
   }
 
   const result = await uploadPortfolioPhoto(c.env, {
     albumId: form.get('albumId'),
     title: form.get('title'),
     altText: form.get('altText'),
-    bytes: new Uint8Array(await file.arrayBuffer())
+    bytes: new Uint8Array(await file.arrayBuffer()),
   });
 
   return c.json(result, 201);
 });
 
-router.post('/api/v1/admin/portfolio/replace', async c => {
+router.post('/api/v1/admin/portfolio/replace', async (c) => {
   const contentType = c.req.header('Content-Type') ?? '';
 
   if (!/^multipart\/form-data;/i.test(contentType)) {
@@ -210,7 +195,7 @@ router.post('/api/v1/admin/portfolio/replace', async c => {
   const request = new Request(c.req.url, {
     method: 'POST',
     headers: { 'Content-Type': contentType },
-    body: new Uint8Array(bytes)
+    body: new Uint8Array(bytes),
   });
 
   let form: FormData;
@@ -229,29 +214,27 @@ router.post('/api/v1/admin/portfolio/replace', async c => {
     file.size < 20 ||
     file.size > 1048576
   ) {
-    return c.json(
-      { error: 'A valid WebP image up to 1 MB is required.' },
-      400
-    );
+    return c.json({ error: 'A valid WebP image up to 1 MB is required.' }, 400);
   }
 
-  return c.json(await replacePortfolioPhoto(c.env, form.get('photoId'), new Uint8Array(await file.arrayBuffer())));
-});
-
-router.get('/api/v1/admin/portfolio/image/:id', async c => {
-  return portfolioImage(c.env, c.req.param('id'), true);
-});
-
-router.get('/api/v1/portfolio', async c => {
   return c.json(
-    await publicPortfolio(
+    await replacePortfolioPhoto(
       c.env,
-      c.req.query('featured') === '1'
-    )
+      form.get('photoId'),
+      new Uint8Array(await file.arrayBuffer()),
+    ),
   );
 });
 
-router.get('/api/v1/portfolio/image/:id', async c => {
+router.get('/api/v1/admin/portfolio/image/:id', async (c) => {
+  return portfolioImage(c.env, c.req.param('id'), true);
+});
+
+router.get('/api/v1/portfolio', async (c) => {
+  return c.json(await publicPortfolio(c.env, c.req.query('featured') === '1'));
+});
+
+router.get('/api/v1/portfolio/image/:id', async (c) => {
   return portfolioImage(c.env, c.req.param('id'), false);
 });
 

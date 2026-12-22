@@ -2,14 +2,10 @@ import type {
   EmailBrand,
   EmailBooking,
   EmailTemplate,
-  RenderedEmail
+  RenderedEmail,
 } from './types';
 
-import {
-  escapeHtml,
-  firstName,
-  safeUrl
-} from './utils';
+import { escapeHtml, firstName, safeUrl } from './utils';
 
 // ======================================================
 // LAADLI TRAVELS EMAIL DESIGN SYSTEM
@@ -24,7 +20,7 @@ const colors = {
   text: '#1F2937',
   muted: '#666666',
   border: '#DDDDDD',
-  success: '#258353'
+  success: '#258353',
 } as const;
 
 // ======================================================
@@ -34,21 +30,20 @@ const colors = {
 export function renderEmail(
   brand: EmailBrand,
   booking: EmailBooking,
-  template: EmailTemplate
+  template: EmailTemplate,
 ): RenderedEmail {
-
   const e = escapeHtml;
 
-  const logoUrl = brand.logoCid && /^[A-Za-z0-9._@-]+$/.test(brand.logoCid)
-    ? `cid:${brand.logoCid}`
-    : safeUrl(brand.logoUrl);
+  const logoUrl =
+    brand.logoCid && /^[A-Za-z0-9._@-]+$/.test(brand.logoCid)
+      ? `cid:${brand.logoCid}`
+      : safeUrl(brand.logoUrl);
   const website = safeUrl(brand.website);
   const buttonUrl = safeUrl(template.buttonUrl);
 
-  const statusColor =
-    /^#[0-9a-fA-F]{6}$/.test(template.statusColor)
-      ? template.statusColor
-      : colors.navy;
+  const statusColor = /^#[0-9a-fA-F]{6}$/.test(template.statusColor)
+    ? template.statusColor
+    : colors.navy;
 
   const customer = firstName(booking.customerName);
 
@@ -69,7 +64,9 @@ export function renderEmail(
     `
     : '';
 
-  const details = template.details.map(detail => `
+  const details = template.details
+    .map(
+      (detail) => `
     <tr>
       <td
         valign="top"
@@ -97,7 +94,9 @@ export function renderEmail(
         ${e(detail.value)}
       </td>
     </tr>
-  `).join('');
+  `,
+    )
+    .join('');
 
   const action = buttonUrl
     ? `
@@ -157,8 +156,7 @@ export function renderEmail(
       </p>
     `;
 
-  const confirmed =
-    template.statusLabel.toLowerCase() === 'confirmed';
+  const confirmed = template.statusLabel.toLowerCase() === 'confirmed';
 
   const statusIcon = confirmed ? '&#10003;' : '&#8505;';
 
@@ -453,7 +451,9 @@ export function renderEmail(
                 ${e(brand.location)}
               </p>
 
-              ${website ? `
+              ${
+                website
+                  ? `
                 <a
                   href="${e(website)}"
                   style="
@@ -464,7 +464,9 @@ export function renderEmail(
                 >
                   ${e(new URL(website).hostname)}
                 </a>
-              ` : ''}
+              `
+                  : ''
+              }
 
               <p style="
                 font-size:10px;
@@ -505,9 +507,7 @@ export function renderEmail(
     '',
     `Booking reference: ${booking.reference}`,
     `Status: ${template.statusLabel}`,
-    ...template.details.map(
-      detail => `${detail.label}: ${detail.value}`
-    ),
+    ...template.details.map((detail) => `${detail.label}: ${detail.value}`),
     '',
     buttonUrl
       ? `${template.buttonLabel}: ${buttonUrl}`
@@ -523,12 +523,12 @@ export function renderEmail(
     '',
     brand.name,
     brand.location,
-    website ?? ''
+    website ?? '',
   ].join('\r\n');
 
   return {
     subject: template.subject,
     html,
-    text
+    text,
   };
 }

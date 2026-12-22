@@ -3,14 +3,10 @@ import type {
   EmailBooking,
   EmailEvent,
   EmailDetail,
-  EmailTemplate
+  EmailTemplate,
 } from './types';
 
-import {
-  formatCurrency,
-  formatDateTime,
-  safeUrl
-} from './utils';
+import { formatCurrency, formatDateTime, safeUrl } from './utils';
 
 // ======================================================
 // BUSINESS BRANDING
@@ -29,27 +25,22 @@ export const LAADLI_BRAND: EmailBrand = {
 
   website: 'https://laadlitravels.pages.dev',
 
-  logoUrl:
-    'https://laadlitravels.pages.dev/images/email-brand.png',
+  logoUrl: 'https://laadlitravels.pages.dev/images/email-brand.png',
 
-  location: 'Bhimtal · Nainital · Uttarakhand'
+  location: 'Bhimtal · Nainital · Uttarakhand',
 };
 
 // ======================================================
 // EVENT NORMALIZATION
 // ======================================================
 
-export function normalizeEmailEvent(
-  event: string
-): EmailEvent {
-
+export function normalizeEmailEvent(event: string): EmailEvent {
   const key = event
     .trim()
     .toUpperCase()
     .replace(/[\s-]+/g, '_');
 
   switch (key) {
-
     case 'BOOKING_REQUESTED':
     case 'BOOKING_REQUEST_RECEIVED':
     case 'BOOKING_RECEIVED':
@@ -92,51 +83,48 @@ export function normalizeEmailEvent(
 // COMMON BOOKING DETAILS
 // ======================================================
 
-function bookingDetails(
-  booking: EmailBooking
-): EmailDetail[] {
-
+function bookingDetails(booking: EmailBooking): EmailDetail[] {
   const details: EmailDetail[] = [];
 
   if (booking.vehicle) {
     details.push({
       label: 'Vehicle',
-      value: booking.vehicle
+      value: booking.vehicle,
     });
   }
 
   if (booking.pickup) {
     details.push({
       label: 'Pickup',
-      value: booking.pickup
+      value: booking.pickup,
     });
   }
 
   if (booking.destination) {
     details.push({
       label: 'Destination',
-      value: booking.destination
+      value: booking.destination,
     });
   }
 
   if (booking.requestedStart !== undefined) {
     details.push({
       label: 'Pickup date & time',
-      value: formatDateTime(booking.requestedStart)
+      value: formatDateTime(booking.requestedStart),
     });
   }
 
   if (booking.requestedEnd !== undefined) {
     details.push({
       label: 'Estimated trip end',
-      value: formatDateTime(booking.requestedEnd)
+      value: formatDateTime(booking.requestedEnd),
     });
   }
 
   if (booking.passengers !== undefined) {
     details.push({
       label: 'Passengers',
-      value: String(booking.passengers)
+      value: String(booking.passengers),
     });
   }
 
@@ -149,9 +137,8 @@ function bookingDetails(
 
 export function createEmailTemplate(
   event: EmailEvent,
-  booking: EmailBooking
+  booking: EmailBooking,
 ): EmailTemplate {
-
   const details = bookingDetails(booking);
 
   const trackingLink = safeUrl(booking.trackingLink);
@@ -160,11 +147,10 @@ export function createEmailTemplate(
 
   const common = {
     buttonUrl: trackingLink,
-    details
+    details,
   };
 
   switch (event) {
-
     // --------------------------------------------------
     // BOOKING REQUEST
     // --------------------------------------------------
@@ -173,8 +159,7 @@ export function createEmailTemplate(
       return {
         ...common,
 
-        subject:
-          `Booking Request Received | ${reference}`,
+        subject: `Booking Request Received | ${reference}`,
 
         heading: 'Booking Request Received',
 
@@ -187,7 +172,7 @@ export function createEmailTemplate(
         statusLabel: 'Pending approval',
         statusColor: '#A67C24',
 
-        buttonLabel: 'Track My Request'
+        buttonLabel: 'Track My Request',
       };
 
     // --------------------------------------------------
@@ -195,35 +180,31 @@ export function createEmailTemplate(
     // --------------------------------------------------
 
     case 'QUOTATION_ISSUED':
-
       if (booking.totalPaise !== undefined) {
         details.push({
           label: 'Quoted fare',
-          value: formatCurrency(booking.totalPaise)
+          value: formatCurrency(booking.totalPaise),
         });
       }
 
       if (booking.advancePaise !== undefined) {
         details.push({
           label: 'Requested advance',
-          value: formatCurrency(booking.advancePaise)
+          value: formatCurrency(booking.advancePaise),
         });
       }
 
       if (booking.quotationExpiresAt !== undefined) {
         details.push({
           label: 'Quotation valid until',
-          value: formatDateTime(
-            booking.quotationExpiresAt
-          )
+          value: formatDateTime(booking.quotationExpiresAt),
         });
       }
 
       return {
         ...common,
 
-        subject:
-          `Your Travel Quotation Is Ready | ${reference}`,
+        subject: `Your Travel Quotation Is Ready | ${reference}`,
 
         heading: 'Your Travel Quotation Is Ready',
 
@@ -236,7 +217,7 @@ export function createEmailTemplate(
         statusLabel: 'Awaiting acceptance',
         statusColor: '#A67C24',
 
-        buttonLabel: 'Review Quotation'
+        buttonLabel: 'Review Quotation',
       };
 
     // --------------------------------------------------
@@ -247,8 +228,7 @@ export function createEmailTemplate(
       return {
         ...common,
 
-        subject:
-          `Quotation Accepted | ${reference}`,
+        subject: `Quotation Accepted | ${reference}`,
 
         heading: 'Quotation Accepted',
 
@@ -260,7 +240,7 @@ export function createEmailTemplate(
         statusLabel: 'Awaiting confirmation',
         statusColor: '#A67C24',
 
-        buttonLabel: 'View My Booking'
+        buttonLabel: 'View My Booking',
       };
 
     // --------------------------------------------------
@@ -271,8 +251,7 @@ export function createEmailTemplate(
       return {
         ...common,
 
-        subject:
-          `Booking Confirmed - Laadli Travels | ${reference}`,
+        subject: `Booking Confirmed - Laadli Travels | ${reference}`,
 
         heading: 'Your Booking Is Confirmed!',
 
@@ -284,7 +263,7 @@ export function createEmailTemplate(
         statusLabel: 'Confirmed',
         statusColor: '#258353',
 
-        buttonLabel: 'View My Booking'
+        buttonLabel: 'View My Booking',
       };
 
     // --------------------------------------------------
@@ -292,19 +271,17 @@ export function createEmailTemplate(
     // --------------------------------------------------
 
     case 'PAYMENT_RECEIVED':
-
       if (booking.paidPaise !== undefined) {
         details.push({
           label: 'Recorded payment',
-          value: formatCurrency(booking.paidPaise)
+          value: formatCurrency(booking.paidPaise),
         });
       }
 
       return {
         ...common,
 
-        subject:
-          `Payment Received | ${reference}`,
+        subject: `Payment Received | ${reference}`,
 
         heading: 'Payment Received',
 
@@ -316,7 +293,7 @@ export function createEmailTemplate(
         statusLabel: 'Payment recorded',
         statusColor: '#258353',
 
-        buttonLabel: 'View Payment Details'
+        buttonLabel: 'View Payment Details',
       };
 
     // --------------------------------------------------
@@ -327,8 +304,7 @@ export function createEmailTemplate(
       return {
         ...common,
 
-        subject:
-          `Booking Cancellation Notice | ${reference}`,
+        subject: `Booking Cancellation Notice | ${reference}`,
 
         heading: 'Booking Cancelled',
 
@@ -340,7 +316,7 @@ export function createEmailTemplate(
         statusLabel: 'Cancelled',
         statusColor: '#B54747',
 
-        buttonLabel: 'View Booking Details'
+        buttonLabel: 'View Booking Details',
       };
 
     // --------------------------------------------------
@@ -353,8 +329,7 @@ export function createEmailTemplate(
 
         details: [],
 
-        subject:
-          `Your Private Booking Access Link | ${reference}`,
+        subject: `Your Private Booking Access Link | ${reference}`,
 
         heading: 'Your Private Booking Link',
 
@@ -367,7 +342,7 @@ export function createEmailTemplate(
         statusLabel: 'Access recovery',
         statusColor: '#14283D',
 
-        buttonLabel: 'Access My Booking'
+        buttonLabel: 'Access My Booking',
       };
 
     // --------------------------------------------------
@@ -378,8 +353,7 @@ export function createEmailTemplate(
       return {
         ...common,
 
-        subject:
-          `Thank You for Travelling With Us | ${reference}`,
+        subject: `Thank You for Travelling With Us | ${reference}`,
 
         heading: 'Thank You for Travelling With Us',
 
@@ -391,7 +365,7 @@ export function createEmailTemplate(
         statusLabel: 'Completed',
         statusColor: '#258353',
 
-        buttonLabel: 'View My Booking'
+        buttonLabel: 'View My Booking',
       };
 
     // --------------------------------------------------
@@ -402,8 +376,7 @@ export function createEmailTemplate(
       return {
         ...common,
 
-        subject:
-          `Booking Update - Laadli Travels | ${reference}`,
+        subject: `Booking Update - Laadli Travels | ${reference}`,
 
         heading: 'Your Booking Has an Update',
 
@@ -415,7 +388,7 @@ export function createEmailTemplate(
         statusLabel: booking.status.replaceAll('_', ' '),
         statusColor: '#14283D',
 
-        buttonLabel: 'View My Booking'
+        buttonLabel: 'View My Booking',
       };
   }
 }

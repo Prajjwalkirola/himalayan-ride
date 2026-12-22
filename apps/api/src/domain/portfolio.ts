@@ -4,7 +4,7 @@ import {
   uploadImage,
   deleteImage,
   signedImageUrl,
-  type ImageKitBindings
+  type ImageKitBindings,
 } from './imagekit';
 
 export type PortfolioBindings = ImageKitBindings & {
@@ -16,7 +16,7 @@ const CATEGORIES = [
   'PRE_WEDDING',
   'EVENT',
   'VIDEOGRAPHY',
-  'OTHER'
+  'OTHER',
 ] as const;
 
 const MAX_IMAGE_BYTES = 1048576;
@@ -24,18 +24,14 @@ const MAX_IMAGE_BYTES = 1048576;
 export class PortfolioError extends Error {
   constructor(
     message: string,
-    public readonly status = 400
+    public readonly status = 400,
   ) {
     super(message);
     this.name = 'PortfolioError';
   }
 }
 
-function cleanText(
-  value: unknown,
-  max: number,
-  required = false
-): string {
+function cleanText(value: unknown, max: number, required = false): string {
   if (typeof value !== 'string') {
     if (!required && value == null) return '';
     throw new PortfolioError('Invalid text value.');
@@ -53,7 +49,9 @@ function cleanText(
 function identifier(value: unknown): string {
   if (
     typeof value !== 'string' ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value)
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
+      value,
+    )
   ) {
     throw new PortfolioError('Invalid identifier.');
   }
@@ -85,33 +83,37 @@ function order(value: unknown): number {
 // ADMIN DASHBOARD
 // ======================================================
 
-export async function portfolioOverview(
-  env: PortfolioBindings
-) {
+export async function portfolioOverview(env: PortfolioBindings) {
   const [albums, photos, storage] = await Promise.all([
-    env.DB.prepare(`
+    env.DB.prepare(
+      `
       SELECT *
       FROM portfolio_albums
       ORDER BY sort_order, created_at DESC
-    `).all(),
+    `,
+    ).all(),
 
-    env.DB.prepare(`
+    env.DB.prepare(
+      `
       SELECT *
       FROM portfolio_photos
       ORDER BY sort_order, created_at DESC
-    `).all(),
+    `,
+    ).all(),
 
-    env.DB.prepare(`
+    env.DB.prepare(
+      `
       SELECT *
       FROM portfolio_storage_usage
-    `).first()
+    `,
+    ).first(),
   ]);
 
   return {
     configured: imageKitConfigured(env),
     albums: albums.results,
     photos: photos.results,
-    storage
+    storage,
   };
 }
 
@@ -121,7 +123,7 @@ export async function portfolioOverview(
 
 export async function createAlbum(
   env: PortfolioBindings,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
 ) {
   const title = cleanText(input.title, 120, true);
   const description = cleanText(input.description, 2000);
@@ -134,17 +136,16 @@ export async function createAlbum(
 
   const id = crypto.randomUUID();
 
-  await env.DB.prepare(`
+  await env.DB.prepare(
+    `
     INSERT INTO portfolio_albums (
       id, title, description, category
     )
     VALUES (?, ?, ?, ?)
-  `).bind(
-    id,
-    title,
-    description,
-    category
-  ).run();
+  `,
+  )
+    .bind(id, title, description, category)
+    .run();
 
   return { id, status: 'CREATED' };
 }
@@ -155,7 +156,7 @@ export async function createAlbum(
 
 export async function updateAlbum(
   env: PortfolioBindings,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
 ) {
   const id = identifier(input.id);
   const title = cleanText(input.title, 120, true);
@@ -166,7 +167,8 @@ export async function updateAlbum(
     throw new PortfolioError('Invalid album category.');
   }
 
-  const result = await env.DB.prepare(`
+  const result = await env.DB.prepare(
+    `
     UPDATE portfolio_albums
     SET title = ?,
         description = ?,
@@ -175,14 +177,17 @@ export async function updateAlbum(
         sort_order = ?,
         updated_at = unixepoch()
     WHERE id = ?
-  `).bind(
-    title,
-    description,
-    category,
-    flag(input.published),
-    order(input.sortOrder ?? 0),
-    id
-  ).run();
+  `,
+  )
+    .bind(
+      title,
+      description,
+      category,
+      flag(input.published),
+      order(input.sortOrder ?? 0),
+      id,
+    )
+    .run();
 
   if (!result.meta.changes) {
     throw new PortfolioError('Album not found.', 404);
@@ -195,13 +200,11 @@ export async function updateAlbum(
 // DELETE EMPTY ALBUM
 // ======================================================
 
-export async function deleteAlbum(
-  env: PortfolioBindings,
-  value: unknown
-) {
+export async function deleteAlbum(env: PortfolioBindings, value: unknown) {
   const id = identifier(value);
 
-  const result = await env.DB.prepare(`
+  const result = await env.DB.prepare(
+    `
     DELETE FROM portfolio_albums
     WHERE id = ?
       AND NOT EXISTS (
@@ -209,12 +212,15 @@ export async function deleteAlbum(
         FROM portfolio_photos
         WHERE album_id = ?
       )
-  `).bind(id, id).run();
+  `,
+  )
+    .bind(id, id)
+    .run();
 
   if (!result.meta.changes) {
     throw new PortfolioError(
       'Album does not exist or still contains photographs.',
-      409
+      409,
     );
   }
 
@@ -232,13 +238,10 @@ export async function uploadPortfolioPhoto(
     title?: unknown;
     altText?: unknown;
     bytes: Uint8Array;
-  }
+  },
 ) {
   if (!imageKitConfigured(env)) {
-    throw new PortfolioError(
-      'Image storage is unavailable.',
-      503
-    );
+    throw new PortfolioError('Image storage is unavailable.', 503);
   }
 
   const albumId = identifier(input.albumId);
@@ -247,11 +250,15 @@ export async function uploadPortfolioPhoto(
 
   validateWebP(input.bytes);
 
-  const album = await env.DB.prepare(`
+  const album = await env.DB.prepare(
+    `
     SELECT id
     FROM portfolio_albums
     WHERE id = ?
-  `).bind(albumId).first();
+  `,
+  )
+    .bind(albumId)
+    .first();
 
   if (!album) {
     throw new PortfolioError('Album not found.', 404);
@@ -263,7 +270,8 @@ export async function uploadPortfolioPhoto(
   // external upload. Database triggers enforce quota.
 
   try {
-    await env.DB.prepare(`
+    await env.DB.prepare(
+      `
       INSERT INTO portfolio_photos (
         id,
         album_id,
@@ -275,19 +283,13 @@ export async function uploadPortfolioPhoto(
         status
       )
       VALUES (?, ?, ?, ?, ?, 1, 1, 'UPLOADING')
-    `).bind(
-      id,
-      albumId,
-      title,
-      altText,
-      MAX_IMAGE_BYTES
-    ).run();
+    `,
+    )
+      .bind(id, albumId, title, altText, MAX_IMAGE_BYTES)
+      .run();
   } catch (error) {
     if (String(error).includes('PORTFOLIO_STORAGE_LIMIT')) {
-      throw new PortfolioError(
-        'Portfolio storage limit reached.',
-        409
-      );
+      throw new PortfolioError('Portfolio storage limit reached.', 409);
     }
 
     throw error;
@@ -298,7 +300,8 @@ export async function uploadPortfolioPhoto(
   try {
     asset = await uploadImage(env, input.bytes, id);
 
-    const result = await env.DB.prepare(`
+    const result = await env.DB.prepare(
+      `
       UPDATE portfolio_photos
       SET imagekit_file_id = ?,
           imagekit_path = ?,
@@ -309,14 +312,17 @@ export async function uploadPortfolioPhoto(
           updated_at = unixepoch()
       WHERE id = ?
         AND status = 'UPLOADING'
-    `).bind(
-      asset.fileId,
-      asset.filePath,
-      asset.size,
-      asset.width,
-      asset.height,
-      id
-    ).run();
+    `,
+    )
+      .bind(
+        asset.fileId,
+        asset.filePath,
+        asset.size,
+        asset.width,
+        asset.height,
+        id,
+      )
+      .run();
 
     if (!result.meta.changes) {
       throw new Error('Upload state changed.');
@@ -324,28 +330,26 @@ export async function uploadPortfolioPhoto(
 
     return {
       id,
-      status: 'READY'
+      status: 'READY',
     };
-
   } catch (error) {
     console.error('[Portfolio upload failed]', {
       photoId: id,
-      errorType: error instanceof Error
-        ? error.name
-        : 'UnknownError',
-      reason: error instanceof Error
-        ? error.message.slice(0, 300).replace(
-            /(?:private_|public_)[a-zA-Z0-9+/_=-]+/g,
-            '[REDACTED]'
-          )
-        : 'Unknown upload failure'
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+      reason:
+        error instanceof Error
+          ? error.message
+              .slice(0, 300)
+              .replace(/(?:private_|public_)[a-zA-Z0-9+/_=-]+/g, '[REDACTED]')
+          : 'Unknown upload failure',
     });
 
     // Keep failed reservations for reconciliation.
     // An external upload might have succeeded even
     // if its response was lost.
 
-    await env.DB.prepare(`
+    await env.DB.prepare(
+      `
       UPDATE portfolio_photos
       SET status = 'FAILED',
           imagekit_file_id = ?,
@@ -355,16 +359,12 @@ export async function uploadPortfolioPhoto(
           updated_at = unixepoch()
       WHERE id = ?
         AND status = 'UPLOADING'
-    `).bind(
-      asset?.fileId ?? null,
-      asset?.filePath ?? null,
-      id
-    ).run();
+    `,
+    )
+      .bind(asset?.fileId ?? null, asset?.filePath ?? null, id)
+      .run();
 
-    throw new PortfolioError(
-      'Image upload could not be completed.',
-      502
-    );
+    throw new PortfolioError('Image upload could not be completed.', 502);
   }
 }
 
@@ -374,7 +374,7 @@ export async function uploadPortfolioPhoto(
 
 export async function updatePortfolioPhoto(
   env: PortfolioBindings,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
 ) {
   const id = identifier(input.id);
   const albumId = identifier(input.albumId);
@@ -383,12 +383,11 @@ export async function updatePortfolioPhoto(
   const featured = flag(input.featured);
 
   if (featured && !published) {
-    throw new PortfolioError(
-      'Publish a photograph before featuring it.'
-    );
+    throw new PortfolioError('Publish a photograph before featuring it.');
   }
 
-  const result = await env.DB.prepare(`
+  const result = await env.DB.prepare(
+    `
     UPDATE portfolio_photos
     SET album_id = ?,
         title = ?,
@@ -404,22 +403,22 @@ export async function updatePortfolioPhoto(
         FROM portfolio_albums
         WHERE id = ?
       )
-  `).bind(
-    albumId,
-    cleanText(input.title, 120),
-    cleanText(input.altText, 250, published === 1),
-    published,
-    featured,
-    order(input.sortOrder ?? 0),
-    id,
-    albumId
-  ).run();
+  `,
+  )
+    .bind(
+      albumId,
+      cleanText(input.title, 120),
+      cleanText(input.altText, 250, published === 1),
+      published,
+      featured,
+      order(input.sortOrder ?? 0),
+      id,
+      albumId,
+    )
+    .run();
 
   if (!result.meta.changes) {
-    throw new PortfolioError(
-      'Photograph or album unavailable.',
-      404
-    );
+    throw new PortfolioError('Photograph or album unavailable.', 404);
   }
 
   return { status: 'UPDATED' };
@@ -431,11 +430,12 @@ export async function updatePortfolioPhoto(
 
 export async function deletePortfolioPhoto(
   env: PortfolioBindings,
-  value: unknown
+  value: unknown,
 ) {
   const id = identifier(value);
 
-  const photo = await env.DB.prepare(`
+  const photo = await env.DB.prepare(
+    `
     UPDATE portfolio_photos
     SET status = 'DELETING',
         published = 0,
@@ -446,35 +446,36 @@ export async function deletePortfolioPhoto(
       AND NOT EXISTS (SELECT 1 FROM portfolio_replacements WHERE photo_id = portfolio_photos.id AND status = 'UPLOADING')
       AND imagekit_file_id IS NOT NULL
     RETURNING imagekit_file_id
-  `).bind(id).first<{
-    imagekit_file_id: string;
-  }>();
+  `,
+  )
+    .bind(id)
+    .first<{
+      imagekit_file_id: string;
+    }>();
 
   if (!photo) {
     throw new PortfolioError(
       'Photograph unavailable or requires reconciliation.',
-      409
+      409,
     );
   }
 
   try {
     await deleteImage(env, photo.imagekit_file_id);
   } catch {
-    throw new PortfolioError(
-      'Image deletion failed. Please retry.',
-      502
-    );
+    throw new PortfolioError('Image deletion failed. Please retry.', 502);
   }
 
-  await env.DB.prepare(`
+  await env.DB.prepare(
+    `
     DELETE FROM portfolio_photos
     WHERE id = ?
       AND status = 'DELETING'
       AND imagekit_file_id = ?
-  `).bind(
-    id,
-    photo.imagekit_file_id
-  ).run();
+  `,
+  )
+    .bind(id, photo.imagekit_file_id)
+    .run();
 
   return { status: 'DELETED' };
 }
@@ -485,17 +486,20 @@ export async function deletePortfolioPhoto(
 
 export async function publicPortfolio(
   env: PortfolioBindings,
-  featuredOnly = false
+  featuredOnly = false,
 ) {
-  const albums = await env.DB.prepare(`
+  const albums = await env.DB.prepare(
+    `
     SELECT id, title, description, category, sort_order
     FROM portfolio_albums
     WHERE published = 1
     ORDER BY sort_order, created_at DESC
     LIMIT 100
-  `).all();
+  `,
+  ).all();
 
-  const photos = await env.DB.prepare(`
+  const photos = await env.DB.prepare(
+    `
     SELECT
       p.id,
       p.album_id,
@@ -514,17 +518,17 @@ export async function publicPortfolio(
       AND (? = 0 OR p.featured = 1)
     ORDER BY p.sort_order, p.created_at DESC
     LIMIT ?
-  `).bind(
-    featuredOnly ? 1 : 0,
-    featuredOnly ? 8 : 200
-  ).all();
+  `,
+  )
+    .bind(featuredOnly ? 1 : 0, featuredOnly ? 8 : 200)
+    .all();
 
   return {
     albums: albums.results,
-    photos: photos.results.map(photo => ({
+    photos: photos.results.map((photo) => ({
       ...photo,
-      imageUrl: `/api/v1/portfolio/image/${photo.id}`
-    }))
+      imageUrl: `/api/v1/portfolio/image/${photo.id}`,
+    })),
   };
 }
 
@@ -535,11 +539,12 @@ export async function publicPortfolio(
 export async function portfolioImage(
   env: PortfolioBindings,
   value: unknown,
-  owner = false
+  owner = false,
 ): Promise<Response> {
   const id = identifier(value);
 
-  const photo = await env.DB.prepare(`
+  const photo = await env.DB.prepare(
+    `
     SELECT p.imagekit_path
     FROM portfolio_photos p
     INNER JOIN portfolio_albums a
@@ -552,46 +557,38 @@ export async function portfolioImage(
           AND a.published = 1
         )
       )
-  `).bind(
-    id,
-    owner ? 1 : 0
-  ).first<{
-    imagekit_path: string;
-  }>();
+  `,
+  )
+    .bind(id, owner ? 1 : 0)
+    .first<{
+      imagekit_path: string;
+    }>();
 
   if (!photo) {
-    throw new PortfolioError(
-      'Photograph not found.',
-      404
-    );
+    throw new PortfolioError('Photograph not found.', 404);
   }
 
-  const url = await signedImageUrl(
-    env,
-    photo.imagekit_path
-  );
+  const url = await signedImageUrl(env, photo.imagekit_path);
 
   const response = await fetch(url, {
     redirect: 'error',
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(15000),
   });
   console.info('[ImageKit delivery]', {
     photoId: id,
     status: response.status,
-    contentType: response.headers.get('Content-Type')
+    contentType: response.headers.get('Content-Type'),
   });
-
 
   if (
     !response.ok ||
     !response.body ||
-    !response.headers.get('Content-Type')
-      ?.toLowerCase().startsWith('image/webp')
+    !response.headers
+      .get('Content-Type')
+      ?.toLowerCase()
+      .startsWith('image/webp')
   ) {
-    throw new PortfolioError(
-      'Image temporarily unavailable.',
-      502
-    );
+    throw new PortfolioError('Image temporarily unavailable.', 502);
   }
 
   return new Response(response.body, {
@@ -601,38 +598,80 @@ export async function portfolioImage(
       'X-Content-Type-Options': 'nosniff',
       'X-Robots-Tag': 'noindex',
       'Referrer-Policy': 'no-referrer',
-      'Cross-Origin-Resource-Policy': 'same-origin'
-    }
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    },
   });
 }
 
-export async function replacePortfolioPhoto(env: PortfolioBindings, value: unknown, bytes: Uint8Array) {
+export async function replacePortfolioPhoto(
+  env: PortfolioBindings,
+  value: unknown,
+  bytes: Uint8Array,
+) {
   const photoId = identifier(value);
-  if (!imageKitConfigured(env)) throw new PortfolioError('Image storage is unavailable.', 503);
+  if (!imageKitConfigured(env))
+    throw new PortfolioError('Image storage is unavailable.', 503);
   validateWebP(bytes);
   const id = crypto.randomUUID();
   try {
-    const reservation = await env.DB.prepare(`INSERT INTO portfolio_replacements(id,photo_id,old_file_id,size_bytes,status)
-      SELECT ?,id,imagekit_file_id,?,'UPLOADING' FROM portfolio_photos WHERE id=? AND status='READY'`).bind(id,MAX_IMAGE_BYTES,photoId).run();
-    if (!reservation.meta.changes) throw new PortfolioError('Photograph unavailable.',409);
+    const reservation = await env.DB.prepare(
+      `INSERT INTO portfolio_replacements(id,photo_id,old_file_id,size_bytes,status)
+      SELECT ?,id,imagekit_file_id,?,'UPLOADING' FROM portfolio_photos WHERE id=? AND status='READY'`,
+    )
+      .bind(id, MAX_IMAGE_BYTES, photoId)
+      .run();
+    if (!reservation.meta.changes)
+      throw new PortfolioError('Photograph unavailable.', 409);
   } catch (error) {
     if (error instanceof PortfolioError) throw error;
-    if (/PORTFOLIO_STORAGE_LIMIT|UNIQUE constraint/i.test(String(error))) throw new PortfolioError('Storage limit or replacement already in progress.',409);
+    if (/PORTFOLIO_STORAGE_LIMIT|UNIQUE constraint/i.test(String(error)))
+      throw new PortfolioError(
+        'Storage limit or replacement already in progress.',
+        409,
+      );
     throw error;
   }
   let asset: Awaited<ReturnType<typeof uploadImage>> | undefined;
   try {
-    asset = await uploadImage(env,bytes,id);
-    await env.DB.prepare(`UPDATE portfolio_replacements SET asset_file_id=?,asset_path=? WHERE id=? AND status='UPLOADING'`).bind(asset.fileId,asset.filePath,id).run();
-    const result = await env.DB.prepare(`UPDATE portfolio_photos SET imagekit_file_id=?,imagekit_path=?,size_bytes=?,width=?,height=?,updated_at=unixepoch()
-      WHERE id=? AND status='READY' AND imagekit_file_id=(SELECT old_file_id FROM portfolio_replacements WHERE id=? AND status='UPLOADING')`).bind(asset.fileId,asset.filePath,asset.size,asset.width,asset.height,photoId,id).run();
+    asset = await uploadImage(env, bytes, id);
+    await env.DB.prepare(
+      `UPDATE portfolio_replacements SET asset_file_id=?,asset_path=? WHERE id=? AND status='UPLOADING'`,
+    )
+      .bind(asset.fileId, asset.filePath, id)
+      .run();
+    const result = await env.DB.prepare(
+      `UPDATE portfolio_photos SET imagekit_file_id=?,imagekit_path=?,size_bytes=?,width=?,height=?,updated_at=unixepoch()
+      WHERE id=? AND status='READY' AND imagekit_file_id=(SELECT old_file_id FROM portfolio_replacements WHERE id=? AND status='UPLOADING')`,
+    )
+      .bind(
+        asset.fileId,
+        asset.filePath,
+        asset.size,
+        asset.width,
+        asset.height,
+        photoId,
+        id,
+      )
+      .run();
     if (!result.meta.changes) throw new Error('Photograph state changed.');
   } catch {
     // Never delete an asset after an ambiguous database response.
-    const committed = await env.DB.prepare(`SELECT status FROM portfolio_replacements WHERE id=?`).bind(id).first<{status:string}>();
-    if (committed?.status === 'CLEANUP') return {id:photoId,status:'REPLACED'};
-    await env.DB.prepare(`UPDATE portfolio_replacements SET status='FAILED',asset_file_id=?,asset_path=? WHERE id=? AND status='UPLOADING'`).bind(asset?.fileId ?? null,asset?.filePath ?? null,id).run();
-    throw new PortfolioError('Replacement could not be completed. Original photograph was not replaced.',502);
+    const committed = await env.DB.prepare(
+      `SELECT status FROM portfolio_replacements WHERE id=?`,
+    )
+      .bind(id)
+      .first<{ status: string }>();
+    if (committed?.status === 'CLEANUP')
+      return { id: photoId, status: 'REPLACED' };
+    await env.DB.prepare(
+      `UPDATE portfolio_replacements SET status='FAILED',asset_file_id=?,asset_path=? WHERE id=? AND status='UPLOADING'`,
+    )
+      .bind(asset?.fileId ?? null, asset?.filePath ?? null, id)
+      .run();
+    throw new PortfolioError(
+      'Replacement could not be completed. Original photograph was not replaced.',
+      502,
+    );
   }
-  return {id:photoId,status:'REPLACED'};
+  return { id: photoId, status: 'REPLACED' };
 }

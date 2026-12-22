@@ -408,7 +408,12 @@ svg {
   border-inline-start: 1px solid var(--color-line);
   color: var(--color-navy);
 }
-@media (min-width:981px) { .service-highlight:nth-child(4) {border:0; padding-inline-start:0;} }
+@media (min-width: 981px) {
+  .service-highlight:nth-child(4) {
+    border: 0;
+    padding-inline-start: 0;
+  }
+}
 .service-highlight:first-child {
   border-inline-start: 0;
   padding-inline-start: 0;
@@ -1145,23 +1150,107 @@ figcaption a,
 }
 
 /* Owner workspace: scoped to avoid changing the public website. */
-.owner-workspace { display:grid; gap:1rem; margin-top:1.5rem; }
-.owner-card { background:white; border:1px solid var(--color-line); border-radius:12px; padding:clamp(1rem,3vw,1.5rem); display:grid; gap:1rem; min-width:0; overflow-wrap:anywhere; }
-.owner-login { max-width:440px; }
-.owner-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; justify-content:space-between; }
-.owner-stats,.owner-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
-.owner-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.owner-workspace small { color:var(--color-muted); }
-.owner-workspace label { display:grid; gap:.35rem; font-weight:650; font-size:.9rem; }
-.owner-workspace input:not([type=checkbox]),.owner-workspace select { border:1px solid #74848d; border-radius:6px; padding:.65rem; min-height:44px; width:100%; background:white; font-weight:400; }
-.owner-workspace .owner-check { display:flex; align-items:center; gap:.5rem; }
-.owner-action { border-top:1px solid var(--color-line); padding-top:1rem; align-items:end; }
-.owner-status { background:#eaf0eb; color:var(--color-forest); padding:.4rem .7rem; border-radius:6px; font-size:.8rem; }
-.owner-message { position:sticky; bottom:0; background:var(--color-navy); color:white; padding:.8rem 1rem; border-radius:6px; }
-.owner-message:empty { display:none; }
-@media(max-width:640px){.owner-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-grid{grid-template-columns:1fr;}}
+.owner-workspace {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.owner-card {
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.owner-login {
+  max-width: 440px;
+}
+.owner-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+.owner-stats,
+.owner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.owner-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.owner-workspace small {
+  color: var(--color-muted);
+}
+.owner-workspace label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+.owner-workspace input:not([type='checkbox']),
+.owner-workspace select {
+  border: 1px solid #74848d;
+  border-radius: 6px;
+  padding: 0.65rem;
+  min-height: 44px;
+  width: 100%;
+  background: white;
+  font-weight: 400;
+}
+.owner-workspace .owner-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.owner-action {
+  border-top: 1px solid var(--color-line);
+  padding-top: 1rem;
+  align-items: end;
+}
+.owner-status {
+  background: #eaf0eb;
+  color: var(--color-forest);
+  padding: 0.4rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+.owner-message {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-navy);
+  color: white;
+  padding: 0.8rem 1rem;
+  border-radius: 6px;
+}
+.owner-message:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .owner-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
-.floating-contact{position:fixed;bottom:1rem;right:1rem;z-index:20;display:flex;gap:.5rem}.floating-contact .button{box-shadow:0 2px 12px #0003}
+.floating-contact {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 20;
+  display: flex;
+  gap: 0.5rem;
+}
+.floating-contact .button {
+  box-shadow: 0 2px 12px #0003;
+}
 
 /* Responsive navigation and layout corrections */
 
@@ -1225,26 +1314,99 @@ figcaption a,
 }
 
 /* Photography showcase — isolated from travel and admin layouts. */
-.photo-showcase { background: #fff; border: 1px solid var(--color-line); border-radius: 16px; padding: clamp(1rem,3vw,2.5rem); min-width: 0; }
-.photo-intro { max-width: 48rem; margin-bottom: 1.5rem; }
-.photo-intro h2 { margin-block: .55rem; }
-.photo-intro > p:last-child, .photo-card p, .photo-booking > p { color: var(--color-muted); }
-.photo-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; }
-.photo-card { min-width:0; overflow:hidden; border:1px solid var(--color-line); border-radius:10px; background:var(--color-paper); }
-.photo-card img { width:100%; aspect-ratio:3/2; object-fit:cover; height:auto; }
-.photo-card > div { padding:1rem; }
-.photo-card h3 { margin-bottom:.4rem; overflow-wrap:anywhere; }
-.photo-disclaimer { color:var(--color-muted); font-size:.8rem; margin-block:1rem; }
-.photo-showcase .button { white-space:normal; text-align:center; }
-.photo-booking { margin-top:2.5rem; scroll-margin-top:1rem; }
-.photo-booking > p { margin-top:.5rem; }
-.photo-booking .owner-workspace label:has(input[type=checkbox]) { display:block; grid-column:1/-1; }
-.photo-booking .owner-workspace label input[type=checkbox] { width:auto; margin-right:.45rem; vertical-align:middle; }
-.photo-booking .owner-workspace label a { text-decoration:underline; }
-.photo-booking .owner-workspace textarea { width:100%; min-height:90px; border:1px solid #74848d; border-radius:6px; padding:.65rem; background:white; }
-.photo-booking .owner-grid > * { min-width:0; }
-@media(max-width:980px) { .photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:540px) { .photo-grid { grid-template-columns:1fr; } }
+.photo-showcase {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  min-width: 0;
+}
+.photo-intro {
+  max-width: 48rem;
+  margin-bottom: 1.5rem;
+}
+.photo-intro h2 {
+  margin-block: 0.55rem;
+}
+.photo-intro > p:last-child,
+.photo-card p,
+.photo-booking > p {
+  color: var(--color-muted);
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+.photo-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-paper);
+}
+.photo-card img {
+  width: 100%;
+  aspect-ratio: 3/2;
+  object-fit: cover;
+  height: auto;
+}
+.photo-card > div {
+  padding: 1rem;
+}
+.photo-card h3 {
+  margin-bottom: 0.4rem;
+  overflow-wrap: anywhere;
+}
+.photo-disclaimer {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  margin-block: 1rem;
+}
+.photo-showcase .button {
+  white-space: normal;
+  text-align: center;
+}
+.photo-booking {
+  margin-top: 2.5rem;
+  scroll-margin-top: 1rem;
+}
+.photo-booking > p {
+  margin-top: 0.5rem;
+}
+.photo-booking .owner-workspace label:has(input[type='checkbox']) {
+  display: block;
+  grid-column: 1/-1;
+}
+.photo-booking .owner-workspace label input[type='checkbox'] {
+  width: auto;
+  margin-right: 0.45rem;
+  vertical-align: middle;
+}
+.photo-booking .owner-workspace label a {
+  text-decoration: underline;
+}
+.photo-booking .owner-workspace textarea {
+  width: 100%;
+  min-height: 90px;
+  border: 1px solid #74848d;
+  border-radius: 6px;
+  padding: 0.65rem;
+  background: white;
+}
+.photo-booking .owner-grid > * {
+  min-width: 0;
+}
+@media (max-width: 980px) {
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .photo-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* Photography portfolio administration */
 
@@ -1279,7 +1441,7 @@ figcaption a,
   accent-color: #b28b45;
 }
 
-.portfolio-manager input[type="file"] {
+.portfolio-manager input[type='file'] {
   max-width: 100%;
 }
 
@@ -1293,7 +1455,6 @@ figcaption a,
   width: auto;
   flex-shrink: 0;
 }
-
 
 /* Dynamic photography portfolio */
 
@@ -1320,7 +1481,7 @@ figcaption a,
   transition: background 180ms ease;
 }
 
-.portfolio-filters button[aria-pressed="true"] {
+.portfolio-filters button[aria-pressed='true'] {
   background: #172b38;
   color: #ffffff;
   border-color: #172b38;
@@ -1395,18 +1556,48 @@ figcaption a,
 }
 
 /* Phase 9 portfolio manager */
-.portfolio-manager .portfolio-photo-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem;align-items:start;}
-.portfolio-manager .portfolio-photo-card {min-width:0;display:grid;gap:.75rem;}
-.portfolio-manager .portfolio-photo-card img {width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;}
-.portfolio-manager .portfolio-photo-card input,.portfolio-manager .portfolio-photo-card textarea,.portfolio-manager .portfolio-photo-card select {max-width:100%;min-width:0;}
-.portfolio-manager .portfolio-jobs {grid-column:1/-1;list-style:none;padding:0;}
-.portfolio-manager .portfolio-jobs li {display:flex;justify-content:space-between;gap:1rem;padding:.6rem;border-bottom:1px solid #dce3e7;overflow-wrap:anywhere;}
-.portfolio-manager progress {accent-color:#365b49;}
-
+.portfolio-manager .portfolio-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.portfolio-manager .portfolio-photo-card {
+  min-width: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.portfolio-manager .portfolio-photo-card img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.portfolio-manager .portfolio-photo-card input,
+.portfolio-manager .portfolio-photo-card textarea,
+.portfolio-manager .portfolio-photo-card select {
+  max-width: 100%;
+  min-width: 0;
+}
+.portfolio-manager .portfolio-jobs {
+  grid-column: 1/-1;
+  list-style: none;
+  padding: 0;
+}
+.portfolio-manager .portfolio-jobs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem;
+  border-bottom: 1px solid #dce3e7;
+  overflow-wrap: anywhere;
+}
+.portfolio-manager progress {
+  accent-color: #365b49;
+}
 
 /* Laadli Travels: compact mobile header */
 @media (max-width: 360px) {
-
   .site-header > .wrap.masthead {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1476,37 +1667,182 @@ figcaption a,
 }
 
 /* Tour catalogue and detail pages — Laadli's existing colour palette. */
-.tour-catalog > section { margin-block: 0 2.5rem; }
-.tour-catalog h2, .tour-detail h2 { margin-block: 1rem; }
-.tour-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:1.25rem; }
-.tour-card { border:1px solid var(--color-line); border-radius:12px; overflow:hidden; background:white; display:flex; flex-direction:column; }
-.tour-card .tour-image-link img, .tour-no-image { width:100%; height:190px; object-fit:cover; }
-.tour-no-image { display:grid; place-items:center; background:#f1eee6; color:var(--color-navy); }
-.tour-card-body { padding:1.25rem; display:flex; flex-direction:column; gap:.65rem; flex:1; }
-.tour-card-body h3 { font-size:1.15rem; color:var(--color-navy); }
-.tour-card-body small,.tour-meta { color:var(--color-muted); }
-.tour-card-body .button { margin-top:auto; }
-.tour-gallery { display:grid; grid-template-columns: minmax(0,1fr) auto; gap:12px; margin-block:1.5rem; }
-.tour-main-image { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
-.tour-thumbnails { display:flex; flex-direction:column; gap:8px; max-height:100%; }
-.tour-thumbnails button { background:none; border:2px solid transparent; padding:3px; border-radius:8px; }
-.tour-thumbnails button[aria-pressed=true] { border-color:var(--color-forest); }
-.tour-thumbnails img { width:100px; height:66px; object-fit:cover; border-radius:4px; }
-.tour-detail-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px, .48fr); gap:2rem; margin-block:1.5rem 3rem; align-items:start; }
-.tour-description h3,.tour-reservation h3 { margin:1.2rem 0 .65rem; font-weight:650; font-size:1.18rem; }
-.tour-description details { border:1px solid var(--color-line); border-radius:6px; margin-top:.6rem; padding:1rem; }
-.tour-description summary { cursor:pointer; font-weight:600; }
-.tour-description li { padding:.4rem; margin-left:1rem; }
-.tour-itinerary { padding-left:1rem; list-style:decimal; }
-.tour-reservation { display:grid; gap:.75rem; }
-.tour-price { font-size:1.6rem; color:var(--color-forest); }
-@media(max-width:720px) { .tour-detail-grid { grid-template-columns:1fr; gap:1rem; } .tour-gallery { grid-template-columns:1fr; } .tour-thumbnails { flex-direction:row; flex-wrap:wrap; } }
+.tour-catalog > section {
+  margin-block: 0 2.5rem;
+}
+.tour-catalog h2,
+.tour-detail h2 {
+  margin-block: 1rem;
+}
+.tour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 1.25rem;
+}
+.tour-card {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+  display: flex;
+  flex-direction: column;
+}
+.tour-card .tour-image-link img,
+.tour-no-image {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+}
+.tour-no-image {
+  display: grid;
+  place-items: center;
+  background: #f1eee6;
+  color: var(--color-navy);
+}
+.tour-card-body {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex: 1;
+}
+.tour-card-body h3 {
+  font-size: 1.15rem;
+  color: var(--color-navy);
+}
+.tour-card-body small,
+.tour-meta {
+  color: var(--color-muted);
+}
+.tour-card-body .button {
+  margin-top: auto;
+}
+.tour-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  margin-block: 1.5rem;
+}
+.tour-main-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.tour-thumbnails {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 100%;
+}
+.tour-thumbnails button {
+  background: none;
+  border: 2px solid transparent;
+  padding: 3px;
+  border-radius: 8px;
+}
+.tour-thumbnails button[aria-pressed='true'] {
+  border-color: var(--color-forest);
+}
+.tour-thumbnails img {
+  width: 100px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.tour-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.48fr);
+  gap: 2rem;
+  margin-block: 1.5rem 3rem;
+  align-items: start;
+}
+.tour-description h3,
+.tour-reservation h3 {
+  margin: 1.2rem 0 0.65rem;
+  font-weight: 650;
+  font-size: 1.18rem;
+}
+.tour-description details {
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  margin-top: 0.6rem;
+  padding: 1rem;
+}
+.tour-description summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.tour-description li {
+  padding: 0.4rem;
+  margin-left: 1rem;
+}
+.tour-itinerary {
+  padding-left: 1rem;
+  list-style: decimal;
+}
+.tour-reservation {
+  display: grid;
+  gap: 0.75rem;
+}
+.tour-price {
+  font-size: 1.6rem;
+  color: var(--color-forest);
+}
+@media (max-width: 720px) {
+  .tour-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .tour-gallery {
+    grid-template-columns: 1fr;
+  }
+  .tour-thumbnails {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
 
 /* Existing-booking additions and accessible booking recovery. */
-.addition-form { display: grid; gap: .85rem; min-width: 0; }
-.addition-form textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #74848d; border-radius: 6px; padding: .65rem; background: white; font-weight: 400; }
-.addition-history { display: grid; gap: .75rem; }
-.addition-record { border-top: 1px solid var(--color-line); padding-top: .75rem; display: grid; gap: .35rem; }
-.find-booking-form .owner-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; align-self: start; }
-.find-booking-form .owner-check input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; min-height: 0; }
-.find-booking-form > * { min-width: 0; }
+.addition-form {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.addition-form textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  border: 1px solid #74848d;
+  border-radius: 6px;
+  padding: 0.65rem;
+  background: white;
+  font-weight: 400;
+}
+.addition-history {
+  display: grid;
+  gap: 0.75rem;
+}
+.addition-record {
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.75rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.find-booking-form .owner-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: start;
+}
+.find-booking-form .owner-check input {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+}
+.find-booking-form > * {
+  min-width: 0;
+}

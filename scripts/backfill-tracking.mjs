@@ -4,13 +4,10 @@ import { resolve } from 'node:path';
 
 const api = resolve('apps/api');
 
-const config = readFileSync(
-  resolve(api, '.dev.vars'),
-  'utf8'
-);
+const config = readFileSync(resolve(api, '.dev.vars'), 'utf8');
 
 const match = config.match(
-  /^\s*CUSTOMER_TRACKING_SECRET\s*=\s*["']?([a-f0-9]{64})["']?\s*$/m
+  /^\s*CUSTOMER_TRACKING_SECRET\s*=\s*["']?([a-f0-9]{64})["']?\s*$/m,
 );
 
 if (!match) {
@@ -27,14 +24,13 @@ if (!existsSync(input)) {
 }
 
 const data = JSON.parse(readFileSync(input, 'utf8'));
-const rows = data.flatMap(item => item.results ?? []);
+const rows = data.flatMap((item) => item.results ?? []);
 
 const PERIOD = 30 * 24 * 60 * 60;
 
 const statements = [];
 
 for (const booking of rows) {
-
   if (!/^HR-[A-F0-9]{24}$/.test(booking.public_reference)) {
     throw new Error('Invalid booking reference');
   }
@@ -43,13 +39,11 @@ for (const booking of rows) {
     .update('tracking:v1:' + booking.public_reference)
     .digest('hex');
 
-  const hash = createHash('sha256')
-    .update(token)
-    .digest('hex');
+  const hash = createHash('sha256').update(token).digest('hex');
 
   const expiry = Math.min(
     (booking.terminal_at ?? booking.requested_end) + PERIOD,
-    booking.retention_eligible_at ?? Number.MAX_SAFE_INTEGER
+    booking.retention_eligible_at ?? Number.MAX_SAFE_INTEGER,
   );
 
   if (
@@ -76,10 +70,8 @@ if (!statements.length) {
   console.log('No bookings require backfill.');
 } else {
   writeFileSync(output, statements.join('\n'), {
-    flag: 'wx'
+    flag: 'wx',
   });
 
-  console.log(
-    `Prepared tracking updates for ${statements.length} bookings.`
-  );
+  console.log(`Prepared tracking updates for ${statements.length} bookings.`);
 }

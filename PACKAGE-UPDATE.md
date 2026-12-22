@@ -14,7 +14,9 @@ Apply this source-only patch to the **HimalayanRide-Latest(2).zip** project revi
 8. Test photography request, confirmation, cancellation and completion. Owner receives request notification; customer receives the corresponding status notification if Gmail configured. Failed deliveries are retried with a bounded attempt count. Use test email addresses and isolated data. Existing Gmail settings, owner authentication and Turnstile stay in place.
 
 ## Production update
+
 Before deployment, verify local checks, take an encrypted D1 backup, check migration compatibility in preview, and apply the additive migration in the configured production Worker environment with your existing Wrangler deployment config. Then deploy the Worker and frontend together according to the existing deployment guide. Do not expose the new code against an older database. The package feature does not introduce a new paid account or payment gateway. No remote actions or real email sends were performed by ChatGPT.
 
 ## Verification and limits
+
 Executed `python scripts/check-package-migration.py`: all ten migrations, foreign-key integrity, package snapshot, expired package transactional rollback, photography queue and description checks passed in isolated SQLite. This is not a D1 integration test. Dependency install failed because the environment lacked offline registry metadata; TypeScript, lint, build, browser tests and live email delivery have **not** been verified. The original drizzle snapshots cover only initial phases; subsequent migrations, including 0009, remain hand-authored SQL (do not generate destructive schema changes from stale snapshots). No real customer data is included in the patch. Gallery image upload uses the existing Portfolio flow rather than a separate storage service.

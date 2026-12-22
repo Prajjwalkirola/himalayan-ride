@@ -1,4 +1,5 @@
 # Implementation checkpoint — not production-ready
+
 Actual changes: username/password login with PBKDF2 and hashed 8-hour session cookies, logout, admin navigation, 30-second tracking polling, immediate background email attempts plus existing cron, availability API (indicative, zero repositioning). Existing bearer authentication removed. Existing booking readiness now requires configured password.
 
 Back up your local database and project. Stop dev servers. Extract into a separate copy of the existing project, preserving private env files and Wrangler state. Run `pnpm install --frozen-lockfile`, then from apps/api run `pnpm exec wrangler d1 migrations apply DB --local`. From project root run `node scripts/owner-password.mjs` interactively; then from apps/api run `pnpm exec wrangler d1 execute DB --local --file ../../owner-password.local.sql`. Delete the generated SQL immediately. Existing owner row must exist. Do not commit the generated SQL. Do not deploy this checkpoint.

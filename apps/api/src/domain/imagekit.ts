@@ -1,4 +1,3 @@
-
 export type ImageKitBindings = {
   IMAGEKIT_PUBLIC_KEY?: string;
   IMAGEKIT_PRIVATE_KEY?: string;
@@ -28,81 +27,48 @@ export class ImageKitError extends Error {
 // CONFIGURATION
 // ======================================================
 
-export function imageKitConfigured(
-  env: ImageKitBindings
-): boolean {
+export function imageKitConfigured(env: ImageKitBindings): boolean {
   return Boolean(
     env.IMAGEKIT_PUBLIC_KEY?.trim() &&
     env.IMAGEKIT_PRIVATE_KEY?.trim() &&
-    /^https:\/\/ik\.imagekit\.io\/[a-zA-Z0-9_-]+\/?$/
-      .test(env.IMAGEKIT_URL_ENDPOINT ?? '')
+    /^https:\/\/ik\.imagekit\.io\/[a-zA-Z0-9_-]+\/?$/.test(
+      env.IMAGEKIT_URL_ENDPOINT ?? '',
+    ),
   );
 }
 
-function authorization(
-  env: ImageKitBindings
-): string {
+function authorization(env: ImageKitBindings): string {
   if (!imageKitConfigured(env)) {
-    throw new ImageKitError(
-      'Image storage is not configured.'
-    );
+    throw new ImageKitError('Image storage is not configured.');
   }
 
-  return `Basic ${btoa(
-    `${env.IMAGEKIT_PRIVATE_KEY}:`
-  )}`;
+  return `Basic ${btoa(`${env.IMAGEKIT_PRIVATE_KEY}:`)}`;
 }
 
 // ======================================================
 // WEBP VALIDATION
 // ======================================================
 
-export function validateWebP(
-  bytes: Uint8Array
-): void {
-  if (
-    bytes.byteLength < 20 ||
-    bytes.byteLength > MAX_IMAGE_BYTES
-  ) {
-    throw new ImageKitError(
-      'Image must be smaller than or equal to 1 MB.'
-    );
+export function validateWebP(bytes: Uint8Array): void {
+  if (bytes.byteLength < 20 || bytes.byteLength > MAX_IMAGE_BYTES) {
+    throw new ImageKitError('Image must be smaller than or equal to 1 MB.');
   }
 
   const text = (start: number, end: number) =>
     String.fromCharCode(...bytes.slice(start, end));
 
-  if (
-    text(0, 4) !== 'RIFF' ||
-    text(8, 12) !== 'WEBP'
-  ) {
-    throw new ImageKitError(
-      'Only WebP images are accepted.'
-    );
+  if (text(0, 4) !== 'RIFF' || text(8, 12) !== 'WEBP') {
+    throw new ImageKitError('Only WebP images are accepted.');
   }
 
-  const view = new DataView(
-    bytes.buffer,
-    bytes.byteOffset,
-    bytes.byteLength
-  );
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-  if (
-    view.getUint32(4, true) + 8 !==
-    bytes.byteLength
-  ) {
-    throw new ImageKitError(
-      'Invalid WebP image length.'
-    );
+  if (view.getUint32(4, true) + 8 !== bytes.byteLength) {
+    throw new ImageKitError('Invalid WebP image length.');
   }
 
-  if (
-    !['VP8 ', 'VP8L', 'VP8X']
-      .includes(text(12, 16))
-  ) {
-    throw new ImageKitError(
-      'Invalid WebP image.'
-    );
+  if (!['VP8 ', 'VP8L', 'VP8X'].includes(text(12, 16))) {
+    throw new ImageKitError('Invalid WebP image.');
   }
 }
 
@@ -112,13 +78,10 @@ export function validateWebP(
 
 export async function deleteImage(
   env: ImageKitBindings,
-  fileId: string
+  fileId: string,
 ): Promise<void> {
-
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(fileId)) {
-    throw new ImageKitError(
-      'Invalid image identifier.'
-    );
+    throw new ImageKitError('Invalid image identifier.');
   }
 
   const response = await fetch(
@@ -126,17 +89,15 @@ export async function deleteImage(
     {
       method: 'DELETE',
       headers: {
-        Authorization: authorization(env)
+        Authorization: authorization(env),
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(20000)
-    }
+      signal: AbortSignal.timeout(20000),
+    },
   );
 
   if (!response.ok && response.status !== 404) {
-    throw new ImageKitError(
-      'Image deletion failed.'
-    );
+    throw new ImageKitError('Image deletion failed.');
   }
 }
 
@@ -147,34 +108,21 @@ export async function deleteImage(
 export async function uploadImage(
   env: ImageKitBindings,
   bytes: Uint8Array,
-  photoId: string
+  photoId: string,
 ): Promise<ImageKitAsset> {
-
   validateWebP(bytes);
 
   if (!/^[a-f0-9-]{36}$/.test(photoId)) {
-    throw new ImageKitError(
-      'Invalid photograph identifier.'
-    );
+    throw new ImageKitError('Invalid photograph identifier.');
   }
 
   const form = new FormData();
 
-  const image = new Blob(
-    [new Uint8Array(bytes)],
-    { type: 'image/webp' }
-  );
+  const image = new Blob([new Uint8Array(bytes)], { type: 'image/webp' });
 
-  form.append(
-    'file',
-    image,
-    `${photoId}.webp`
-  );
+  form.append('file', image, `${photoId}.webp`);
 
-  form.append(
-    'fileName',
-    `${photoId}.webp`
-  );
+  form.append('fileName', `${photoId}.webp`);
 
   form.append('folder', PORTFOLIO_FOLDER);
   form.append('useUniqueFileName', 'false');
@@ -186,46 +134,44 @@ export async function uploadImage(
     {
       method: 'POST',
       headers: {
-        Authorization: authorization(env)
+        Authorization: authorization(env),
       },
       body: form,
       redirect: 'error',
-      signal: AbortSignal.timeout(30000)
-    }
+      signal: AbortSignal.timeout(30000),
+    },
   );
 
   if (!response.ok) {
-    const details = await response.json().catch(() => null) as {
+    const details = (await response.json().catch(() => null)) as {
       message?: string;
       help?: string;
       error?: string;
     } | null;
 
     const message = String(
-      details?.message ?? details?.error ?? 'Unknown provider error'
+      details?.message ?? details?.error ?? 'Unknown provider error',
     ).slice(0, 500);
 
     console.error('[ImageKit upload rejected]', {
       status: response.status,
       message: message.replace(
         /(?:private_|public_)[a-zA-Z0-9+/_=-]+/g,
-        '[REDACTED]'
-      )
+        '[REDACTED]',
+      ),
     });
 
     throw new ImageKitError(
-      `ImageKit rejected upload: HTTP ${response.status}`
+      `ImageKit rejected upload: HTTP ${response.status}`,
     );
   }
 
-  const result =
-    await response.json<Partial<ImageKitAsset>>();
+  const result = await response.json<Partial<ImageKitAsset>>();
 
   const valid =
     typeof result.fileId === 'string' &&
     /^[a-zA-Z0-9_-]{1,128}$/.test(result.fileId) &&
-    result.filePath ===
-      `${PORTFOLIO_FOLDER}/${photoId}.webp` &&
+    result.filePath === `${PORTFOLIO_FOLDER}/${photoId}.webp` &&
     typeof result.size === 'number' &&
     Number.isSafeInteger(result.size) &&
     result.size > 0 &&
@@ -247,9 +193,7 @@ export async function uploadImage(
       await deleteImage(env, result.fileId);
     }
 
-    throw new ImageKitError(
-      'Uploaded image failed validation.'
-    );
+    throw new ImageKitError('Uploaded image failed validation.');
   }
 
   return result as ImageKitAsset;
@@ -261,56 +205,41 @@ export async function uploadImage(
 
 export async function signedImageUrl(
   env: ImageKitBindings,
-  path: string
+  path: string,
 ): Promise<string> {
-
   if (!imageKitConfigured(env)) {
-    throw new ImageKitError(
-      'Image storage is unavailable.'
-    );
+    throw new ImageKitError('Image storage is unavailable.');
   }
 
-  if (
-    !/^\/himalayan-ride\/portfolio\/[a-f0-9-]{36}\.webp$/
-      .test(path)
-  ) {
-    throw new ImageKitError(
-      'Invalid image path.'
-    );
+  if (!/^\/himalayan-ride\/portfolio\/[a-f0-9-]{36}\.webp$/.test(path)) {
+    throw new ImageKitError('Invalid image path.');
   }
 
-  const endpoint =
-    env.IMAGEKIT_URL_ENDPOINT!.replace(/\/+$/, '');
+  const endpoint = env.IMAGEKIT_URL_ENDPOINT!.replace(/\/+$/, '');
 
   const deliveryPath = `/tr:f-webp${path}`;
 
-  const expiry =
-    Math.floor(Date.now() / 1000) + 300;
+  const expiry = Math.floor(Date.now() / 1000) + 300;
 
   const key = await crypto.subtle.importKey(
     'raw',
-    new TextEncoder().encode(
-      env.IMAGEKIT_PRIVATE_KEY!
-    ),
+    new TextEncoder().encode(env.IMAGEKIT_PRIVATE_KEY!),
     {
       name: 'HMAC',
-      hash: 'SHA-1'
+      hash: 'SHA-1',
     },
     false,
-    ['sign']
+    ['sign'],
   );
 
   const signature = await crypto.subtle.sign(
     'HMAC',
     key,
-    new TextEncoder().encode(
-      deliveryPath.replace(/^\/+/, "") + expiry
-    )
+    new TextEncoder().encode(deliveryPath.replace(/^\/+/, '') + expiry),
   );
 
-  const hex = Array.from(
-    new Uint8Array(signature),
-    byte => byte.toString(16).padStart(2, '0')
+  const hex = Array.from(new Uint8Array(signature), (byte) =>
+    byte.toString(16).padStart(2, '0'),
   ).join('');
 
   return `${endpoint}${deliveryPath}?ik-t=${expiry}&ik-s=${hex}`;

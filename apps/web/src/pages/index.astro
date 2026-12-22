@@ -20,7 +20,14 @@ import Destinations from '../components/Destinations.astro';
 import QuickBooking from '../components/QuickBooking.astro';
 import { business, faq, services, whatsappLink } from '../config/business';
 
-const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound, Camera, Video] as const;
+const serviceIcons = [
+  MountainSnow,
+  Route,
+  TrainFront,
+  UsersRound,
+  Camera,
+  Video,
+] as const;
 ---
 
 <Layout
@@ -28,80 +35,86 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound, Camera, Video
   description="Explore Uttarakhand with Laadli Travels. Driver-operated Toyota Innova Crysta travel from Bhimtal and Nainital for sightseeing, transfers and outstation trips."
   home
 >
-  <section class="hero" aria-label="Laadli Travels highlights" aria-roledescription="carousel">
+  <section
+    class="hero"
+    aria-label="Laadli Travels highlights"
+    aria-roledescription="carousel"
+  >
     <HeroPromotions client:load>
-    <div class="hero-scene">
-    <picture class="hero-picture">
-      <source
-        media="(max-width: 850px)"
-        srcset="/images/ride-vehicle-small.webp 720w, /images/ride-vehicle.webp 1116w"
-        sizes="100vw"
-      />
-      <img
-        src="/images/ride-lakeside.webp"
-        alt=""
-        width="1920"
-        height="640"
-        fetchpriority="high"
-      />
-    </picture>
-    <div class="wrap hero-layout">
-      <div class="hero-content">
-        <p class="eyebrow">
-          <MapPin size={15} aria-hidden="true" /> BHIMTAL &amp; NAINITAL, UTTARAKHAND
-        </p>
-        <h1 id="hero-heading">
-          Explore Uttarakhand<br /> with <em>Laadli Travels.</em>
-        </h1>
-        <p class="hero-description">
-          Travel comfortably in an Innova Crysta. Capture beautiful memories along the way.
-        </p>
-        <ul class="hero-features" aria-label="Travel options">
-          <li><CarFront size={19} aria-hidden="true" /> Driver-operated</li>
-          <li>
-            <UsersRound size={19} aria-hidden="true" /> Group rides
-          </li>
-          <li>
-            <MountainSnow size={19} aria-hidden="true" /> Local sightseeing
-          </li>
-        </ul>
-        <div class="hero-actions">
-          <a class="button button-gold" href="#quick-booking"
-            ><CalendarDays size={18} aria-hidden="true" /> Book your ride</a
-          >
-          {
-            whatsappLink ? (
-              <a class="button button-green" href={whatsappLink}>
-                <MessageCircle size={18} aria-hidden="true" /> WhatsApp
-              </a>
-            ) : (
-              <button
-                class="button button-ghost"
-                type="button"
-                disabled
-                title="WhatsApp is unavailable"
+      <div class="hero-scene">
+        <picture class="hero-picture">
+          <source
+            media="(max-width: 850px)"
+            srcset="/images/ride-vehicle-small.webp 720w, /images/ride-vehicle.webp 1116w"
+            sizes="100vw"
+          />
+          <img
+            src="/images/ride-lakeside.webp"
+            alt=""
+            width="1920"
+            height="640"
+            fetchpriority="high"
+          />
+        </picture>
+        <div class="wrap hero-layout">
+          <div class="hero-content">
+            <p class="eyebrow">
+              <MapPin size={15} aria-hidden="true" /> BHIMTAL &amp; NAINITAL, UTTARAKHAND
+            </p>
+            <h1 id="hero-heading">
+              Explore Uttarakhand<br /> with <em>Laadli Travels.</em>
+            </h1>
+            <p class="hero-description">
+              Travel comfortably in an Innova Crysta. Capture beautiful memories
+              along the way.
+            </p>
+            <ul class="hero-features" aria-label="Travel options">
+              <li><CarFront size={19} aria-hidden="true" /> Driver-operated</li>
+              <li>
+                <UsersRound size={19} aria-hidden="true" /> Group rides
+              </li>
+              <li>
+                <MountainSnow size={19} aria-hidden="true" /> Local sightseeing
+              </li>
+            </ul>
+            <div class="hero-actions">
+              <a class="button button-gold" href="#quick-booking"
+                ><CalendarDays size={18} aria-hidden="true" /> Book your ride</a
               >
-                <MessageCircle size={18} aria-hidden="true" /> WhatsApp
-              </button>
-            )
-          }
-          <a
-            class="button button-ghost"
-            href={business.phone ? `tel:${business.phone}` : '/contact'}
-            ><Phone size={17} aria-hidden="true" />
-            {business.phone ? 'Call now' : 'Contact us'}</a
-          >
+              {
+                whatsappLink ? (
+                  <a class="button button-green" href={whatsappLink}>
+                    <MessageCircle size={18} aria-hidden="true" /> WhatsApp
+                  </a>
+                ) : (
+                  <button
+                    class="button button-ghost"
+                    type="button"
+                    disabled
+                    title="WhatsApp is unavailable"
+                  >
+                    <MessageCircle size={18} aria-hidden="true" /> WhatsApp
+                  </button>
+                )
+              }
+              <a
+                class="button button-ghost"
+                href={business.phone ? `tel:${business.phone}` : '/contact'}
+                ><Phone size={17} aria-hidden="true" />
+                {business.phone ? 'Call now' : 'Contact us'}</a
+              >
+            </div>
+          </div>
+          <a href="/vehicle" class="hero-vehicle">
+            <span
+              ><strong>{business.vehicle}</strong><small
+                >Vehicle illustration</small
+              ></span
+            >
+            <ArrowRight size={18} aria-hidden="true" />
+          </a>
         </div>
       </div>
-      <a href="/vehicle" class="hero-vehicle">
-        <span
-          ><strong>{business.vehicle}</strong><small>Vehicle illustration</small
-          ></span
-        >
-        <ArrowRight size={18} aria-hidden="true" />
-      </a>
-    </div>
-    </div>
     </HeroPromotions>
   </section>
 
@@ -111,7 +124,16 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound, Camera, Video
         services.map((service, index) => {
           const Icon = serviceIcons[index] ?? CarFront;
           return (
-            <a class="service-highlight" href={service.slug==='travel-films'?'/travel-films':service.slug==='photography'?'/photography':`/services#${service.slug}`}>
+            <a
+              class="service-highlight"
+              href={
+                service.slug === 'travel-films'
+                  ? '/travel-films'
+                  : service.slug === 'photography'
+                    ? '/photography'
+                    : `/services#${service.slug}`
+              }
+            >
               <Icon size={29} strokeWidth={1.55} aria-hidden="true" />
               <span>
                 <>
@@ -127,8 +149,37 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound, Camera, Video
   </section>
 
   <QuickBooking />
-  <section class="wrap section-block"><h2>Travel, explore and capture</h2><div class="owner-grid"><article class="owner-card"><h3>Popular tour packages</h3><p>Explore our published tour packages.</p><a class="button button-gold" href="/packages">Explore packages</a></article><article class="owner-card"><h3>Professional photography</h3><p>Couple, family, pre-wedding and travel photography.</p><a class="button button-gold" href="/photography">Request a shoot</a></article></div><a href="/find-booking">Find My Booking</a> · <a href="/inquiry">Send an inquiry</a></section>
-  <div class="floating-contact">{business.phone && <a class="button button-outline" href={`tel:${business.phone}`}>Call</a>}{whatsappLink && <a class="button button-green" href={whatsappLink}>WhatsApp</a>}</div>
+  <section class="wrap section-block">
+    <h2>Travel, explore and capture</h2><div class="owner-grid">
+      <article class="owner-card">
+        <h3>Popular tour packages</h3><p>
+          Explore our published tour packages.
+        </p><a class="button button-gold" href="/packages">Explore packages</a>
+      </article><article class="owner-card">
+        <h3>Professional photography</h3><p>
+          Couple, family, pre-wedding and travel photography.
+        </p><a class="button button-gold" href="/photography">Request a shoot</a
+        >
+      </article>
+    </div><a href="/find-booking">Find My Booking</a> · <a href="/inquiry"
+      >Send an inquiry</a
+    >
+  </section>
+  <div class="floating-contact">
+    {
+      business.phone && (
+        <a class="button button-outline" href={`tel:${business.phone}`}>
+          Call
+        </a>
+      )
+    }{
+      whatsappLink && (
+        <a class="button button-green" href={whatsappLink}>
+          WhatsApp
+        </a>
+      )
+    }
+  </div>
 
   <div class="wrap section-block"><PhotographyShowcase /></div>
 
@@ -163,9 +214,9 @@ const serviceIcons = [MountainSnow, Route, TrainFront, UsersRound, Camera, Video
         <p class="eyebrow">Our vehicle</p>
         <h2>{business.vehicle}</h2>
         <p>
-          Driver-operated travel for sightseeing, transfers and longer
-          journeys. Confirm the passenger limit and luggage requirements when
-          planning your ride.
+          Driver-operated travel for sightseeing, transfers and longer journeys.
+          Confirm the passenger limit and luggage requirements when planning
+          your ride.
         </p>
         <a class="button button-outline" href="/vehicle"
           >View vehicle details <ArrowRight size={17} aria-hidden="true" /></a

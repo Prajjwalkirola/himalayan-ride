@@ -5,37 +5,125 @@ import { confirmBooking, reserveStandalone } from './reservations';
 import { DomainError } from './errors';
 export const ownerId = 'himalayan-owner';
 export const vehicleId = 'himalayan-innova';
-export async function ownerAction(db:D1Database, input:Record<string,unknown>) {
- const action=input.action;
- const selectedVehicle=typeof input.vehicleId==='string'?input.vehicleId:vehicleId;
- if(action==='block') {
-  if(!['MAINTENANCE','OWNER_BLOCK'].includes(String(input.category))) throw new DomainError('INVALID_INPUT');
-  return reserveStandalone(db,{ownerId,vehicleId:selectedVehicle,category:input.category as 'MAINTENANCE'|'OWNER_BLOCK',start:Number(input.start),serviceEnd:Number(input.end)});
- }
- const id=String(input.id??'');
- const row=await db.prepare('SELECT id,status,version FROM bookings WHERE id=?').bind(id).first<{id:string;status:string;version:number}>();
- if(!row) throw new DomainError('MISSING_RECORD');
- const actor={category:'OWNER' as const,id:ownerId};
- if(action==='payment') {
-  if (!['QUOTED','CONFIRMED','IN_PROGRESS','COMPLETED'].includes(row.status)) throw new DomainError('INVALID_PAYMENT');
-  if (!['CASH','UPI','BANK_TRANSFER','OTHER'].includes(String(input.method)) || typeof input.amountPaise !== 'number') throw new DomainError('INVALID_PAYMENT');
-  return recordOfflinePayment(db,{bookingId:id,ownerId,kind:'RECEIPT',amountPaise:input.amountPaise,method:input.method as 'CASH'|'UPI'|'BANK_TRANSFER'|'OTHER'});
- }
- if(action==='quote') {
-  if(!['PENDING','QUOTED'].includes(row.status)) throw new DomainError('INVALID_BOOKING_TRANSITION');
-  const total=Number(input.totalPaise); const advance=Number(input.advancePaise);
-  const revision=await db.prepare('SELECT coalesce(max(revision),0)+1 AS revision FROM quotations WHERE booking_id=?').bind(id).first<number>('revision');
-  const quote=await createQuotation(db,id,revision??1,Math.floor(Date.now()/1000)+86400,{basePaise:total,chargesPaise:0,discountPaise:0,totalPaise:total,advancePaise:advance});
-  await issueQuotation(db,quote);
-  if(row.status==='PENDING') await transitionBooking(db,{id,expectedVersion:row.version,to:'QUOTED',actor});
-  return quote;
- }
- if(action==='confirm') {
-  const q=await db.prepare('SELECT id,status FROM quotations WHERE booking_id=? ORDER BY revision DESC LIMIT 1').bind(id).first<{id:string;status:string}>();
-  if(!q || row.status!=='QUOTED' || input.accepted!==true) throw new DomainError('INVALID_QUOTATION');
-  if(q.status==='ISSUED') await acceptQuotation(db,q.id,{kind:'OWNER',ownerId,reason:'Customer accepted offline; owner recorded acceptance.'});
-  return confirmBooking(db,{bookingId:id,expectedVersion:row.version,quotationId:q.id,vehicleId:selectedVehicle,ownerId,repositionMinutes:Number(input.repositionMinutes)},crypto.randomUUID());
- }
- if(action==='transition' && ['REJECTED','CANCELLED','IN_PROGRESS','COMPLETED'].includes(String(input.to))) return transitionBooking(db,{id,expectedVersion:row.version,to:input.to as 'REJECTED'|'CANCELLED'|'IN_PROGRESS'|'COMPLETED',actor,reason:String(input.reason||'Owner update')});
- throw new DomainError('INVALID_INPUT');
+export async function ownerAction(
+  db: D1Database,
+  input: Record<string, unknown>,
+) {
+  const action = input.action;
+  const selectedVehicle =
+    typeof input.vehicleId === 'string' ? input.vehicleId : vehicleId;
+  if (action === 'block') {
+    if (!['MAINTENANCE', 'OWNER_BLOCK'].includes(String(input.category)))
+      throw new DomainError('INVALID_INPUT');
+    return reserveStandalone(db, {
+      ownerId,
+      vehicleId: selectedVehicle,
+      category: input.category as 'MAINTENANCE' | 'OWNER_BLOCK',
+      start: Number(input.start),
+      serviceEnd: Number(input.end),
+    });
+  }
+  const id = String(input.id ?? '');
+  const row = await db
+    .prepare('SELECT id,status,version FROM bookings WHERE id=?')
+    .bind(id)
+    .first<{ id: string; status: string; version: number }>();
+  if (!row) throw new DomainError('MISSING_RECORD');
+  const actor = { category: 'OWNER' as const, id: ownerId };
+  if (action === 'payment') {
+    if (
+      !['QUOTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(row.status)
+    )
+      throw new DomainError('INVALID_PAYMENT');
+    if (
+      !['CASH', 'UPI', 'BANK_TRANSFER', 'OTHER'].includes(
+        String(input.method),
+      ) ||
+      typeof input.amountPaise !== 'number'
+    )
+      throw new DomainError('INVALID_PAYMENT');
+    return recordOfflinePayment(db, {
+      bookingId: id,
+      ownerId,
+      kind: 'RECEIPT',
+      amountPaise: input.amountPaise,
+      method: input.method as 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'OTHER',
+    });
+  }
+  if (action === 'quote') {
+    if (!['PENDING', 'QUOTED'].includes(row.status))
+      throw new DomainError('INVALID_BOOKING_TRANSITION');
+    const total = Number(input.totalPaise);
+    const advance = Number(input.advancePaise);
+    const revision = await db
+      .prepare(
+        'SELECT coalesce(max(revision),0)+1 AS revision FROM quotations WHERE booking_id=?',
+      )
+      .bind(id)
+      .first<number>('revision');
+    const quote = await createQuotation(
+      db,
+      id,
+      revision ?? 1,
+      Math.floor(Date.now() / 1000) + 86400,
+      {
+        basePaise: total,
+        chargesPaise: 0,
+        discountPaise: 0,
+        totalPaise: total,
+        advancePaise: advance,
+      },
+    );
+    await issueQuotation(db, quote);
+    if (row.status === 'PENDING')
+      await transitionBooking(db, {
+        id,
+        expectedVersion: row.version,
+        to: 'QUOTED',
+        actor,
+      });
+    return quote;
+  }
+  if (action === 'confirm') {
+    const q = await db
+      .prepare(
+        'SELECT id,status FROM quotations WHERE booking_id=? ORDER BY revision DESC LIMIT 1',
+      )
+      .bind(id)
+      .first<{ id: string; status: string }>();
+    if (!q || row.status !== 'QUOTED' || input.accepted !== true)
+      throw new DomainError('INVALID_QUOTATION');
+    if (q.status === 'ISSUED')
+      await acceptQuotation(db, q.id, {
+        kind: 'OWNER',
+        ownerId,
+        reason: 'Customer accepted offline; owner recorded acceptance.',
+      });
+    return confirmBooking(
+      db,
+      {
+        bookingId: id,
+        expectedVersion: row.version,
+        quotationId: q.id,
+        vehicleId: selectedVehicle,
+        ownerId,
+        repositionMinutes: Number(input.repositionMinutes),
+      },
+      crypto.randomUUID(),
+    );
+  }
+  if (
+    action === 'transition' &&
+    ['REJECTED', 'CANCELLED', 'IN_PROGRESS', 'COMPLETED'].includes(
+      String(input.to),
+    )
+  )
+    return transitionBooking(db, {
+      id,
+      expectedVersion: row.version,
+      to: input.to as 'REJECTED' | 'CANCELLED' | 'IN_PROGRESS' | 'COMPLETED',
+      actor,
+      reason: String(input.reason || 'Owner update'),
+    });
+  throw new DomainError('INVALID_INPUT');
 }

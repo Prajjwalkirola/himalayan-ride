@@ -4,12 +4,12 @@ import {
   trackingConfigured,
   hashTrackingToken,
   validateStoredTracking,
-  type TrackingRecord
+  type TrackingRecord,
 } from './tracking-security';
 
 import {
   bookingInputSchema,
-  idempotencyKeySchema
+  idempotencyKeySchema,
 } from '@himalayan/validation/reservation';
 
 import { createBooking } from './bookings';
@@ -22,8 +22,7 @@ export type BookingBindings = MailBindings & {
   OWNER_ACCESS_TOKEN?: string;
 };
 
-const TEST_TURNSTILE_SECRET =
-  '1x0000000000000000000000000000000AA';
+const TEST_TURNSTILE_SECRET = '1x0000000000000000000000000000000AA';
 
 const TRACKING_PERIOD = 30 * 24 * 60 * 60;
 
@@ -31,10 +30,7 @@ const TRACKING_PERIOD = 30 * 24 * 60 * 60;
 // 1. Booking readiness
 // ======================================================
 
-export async function bookingReady(
-  env: BookingBindings
-): Promise<boolean> {
-
+export async function bookingReady(env: BookingBindings): Promise<boolean> {
   // Tracking must be configured before accepting bookings.
   if (!trackingConfigured(env)) {
     return false;
@@ -51,28 +47,24 @@ export async function bookingReady(
     return false;
   }
 
-  if (
-    !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(
-      env.OWNER_NOTIFICATION_EMAIL
-    )
-  ) {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env.OWNER_NOTIFICATION_EMAIL)) {
     return false;
   }
 
   const policy = await getPolicy(env.DB);
 
-  const owner = await env.DB.prepare(`
+  const owner = await env.DB.prepare(
+    `
     SELECT id
     FROM owner_accounts
     WHERE id = 'himalayan-owner'
       AND status = 'ACTIVE'
       AND password_hash LIKE 'pbkdf2-sha256:%'
-  `).first();
+  `,
+  ).first();
 
   return Boolean(
-    owner &&
-    policy.publicBookingEnabled &&
-    policy.configurationReady
+    owner && policy.publicBookingEnabled && policy.configurationReady,
   );
 }
 
@@ -80,45 +72,38 @@ export async function bookingReady(
 // 2. Public booking submission
 // ======================================================
 
-export async function submitBooking(
-  env: BookingBindings,
-  request: Request
-) {
-
+export async function submitBooking(env: BookingBindings, request: Request) {
   // Check business and security configuration.
 
-  if (!await bookingReady(env)) {
+  if (!(await bookingReady(env))) {
     return {
       status: 503 as const,
-      error: 'Booking requests are not enabled.'
+      error: 'Booking requests are not enabled.',
     };
   }
 
   // Validate request origin and content type.
 
   if (
-    request.headers.get('Origin') !==
-      new URL(request.url).origin ||
-    !request.headers
-      .get('Content-Type')
-      ?.startsWith('application/json')
+    request.headers.get('Origin') !== new URL(request.url).origin ||
+    !request.headers.get('Content-Type')?.startsWith('application/json')
   ) {
     return {
       status: 400 as const,
-      error: 'Invalid request.'
+      error: 'Invalid request.',
     };
   }
 
   // Validate idempotency key.
 
   const key = idempotencyKeySchema.safeParse(
-    request.headers.get('Idempotency-Key')
+    request.headers.get('Idempotency-Key'),
   );
 
   if (!key.success) {
     return {
       status: 400 as const,
-      error: 'Invalid request key.'
+      error: 'Invalid request key.',
     };
   }
 
@@ -129,7 +114,7 @@ export async function submitBooking(
   if (!reader) {
     return {
       status: 400 as const,
-      error: 'Missing request.'
+      error: 'Missing request.',
     };
   }
 
@@ -139,7 +124,6 @@ export async function submitBooking(
   const decoder = new TextDecoder();
 
   while (true) {
-
     const part = await reader.read();
 
     if (part.done) {
@@ -149,19 +133,15 @@ export async function submitBooking(
     size += part.value.byteLength;
 
     if (size > 8192) {
-
       await reader.cancel();
 
       return {
         status: 400 as const,
-        error: 'Request too large.'
+        error: 'Request too large.',
       };
     }
 
-    text += decoder.decode(
-      part.value,
-      { stream: true }
-    );
+    text += decoder.decode(part.value, { stream: true });
   }
 
   text += decoder.decode();
@@ -175,7 +155,7 @@ export async function submitBooking(
   } catch {
     return {
       status: 400 as const,
-      error: 'Invalid JSON.'
+      error: 'Invalid JSON.',
     };
   }
 
@@ -193,24 +173,18 @@ export async function submitBooking(
   ) {
     return {
       status: 400 as const,
-      error: 'Verification required.'
+      error: 'Verification required.',
     };
   }
 
   // Validate booking information.
 
-  const booking = bookingInputSchema.safeParse(
-    raw.booking
-  );
+  const booking = bookingInputSchema.safeParse(raw.booking);
 
-  if (
-    !booking.success ||
-    booking.data.privacyPolicyVersion !==
-      '2026-12-10'
-  ) {
+  if (!booking.success || booking.data.privacyPolicyVersion !== '2026-12-10') {
     return {
       status: 400 as const,
-      error: 'Check your trip and contact details.'
+      error: 'Check your trip and contact details.',
     };
   }
 
@@ -218,23 +192,21 @@ export async function submitBooking(
   // 3. Cloudflare Turnstile verification
   // ====================================================
 
-  const requestHostname =
-    new URL(request.url).hostname;
+  const requestHostname = new URL(request.url).hostname;
 
   const allowedHosts = (env.TURNSTILE_HOSTNAME ?? '')
     .split(',')
-    .map(host => host.trim().toLowerCase())
+    .map((host) => host.trim().toLowerCase())
     .filter(Boolean);
 
   const localHosts = ['localhost', '127.0.0.1'];
 
-  const isTestSecret =
-    env.TURNSTILE_SECRET_KEY === TEST_TURNSTILE_SECRET;
+  const isTestSecret = env.TURNSTILE_SECRET_KEY === TEST_TURNSTILE_SECRET;
 
   const isLocalTesting =
     isTestSecret &&
     localHosts.includes(requestHostname) &&
-    allowedHosts.some(host => localHosts.includes(host));
+    allowedHosts.some((host) => localHosts.includes(host));
 
   if (
     !env.TURNSTILE_SECRET_KEY ||
@@ -244,7 +216,7 @@ export async function submitBooking(
   ) {
     return {
       status: 503 as const,
-      error: 'Verification unavailable.'
+      error: 'Verification unavailable.',
     };
   }
 
@@ -261,16 +233,16 @@ export async function submitBooking(
         method: 'POST',
         body: new URLSearchParams({
           secret: env.TURNSTILE_SECRET_KEY!,
-          response: raw.token
+          response: raw.token,
         }),
-        signal: AbortSignal.timeout(10000)
-      }
+        signal: AbortSignal.timeout(10000),
+      },
     );
 
     if (!verified.ok) {
       return {
         status: 503 as const,
-        error: 'Verification unavailable.'
+        error: 'Verification unavailable.',
       };
     }
 
@@ -279,27 +251,23 @@ export async function submitBooking(
       hostname?: string;
       action?: string;
     }>();
-
   } catch {
     return {
       status: 503 as const,
-      error: 'Verification unavailable.'
+      error: 'Verification unavailable.',
     };
   }
 
   const validVerification =
     result?.success === true &&
-    (
-      isLocalTesting
-        ? result.hostname === 'example.com'
-        : result.hostname === requestHostname &&
-          result.action === 'booking'
-    );
+    (isLocalTesting
+      ? result.hostname === 'example.com'
+      : result.hostname === requestHostname && result.action === 'booking');
 
   if (!validVerification) {
     return {
       status: 400 as const,
-      error: 'Verification failed. Try again.'
+      error: 'Verification failed. Try again.',
     };
   }
 
@@ -307,21 +275,19 @@ export async function submitBooking(
   // 4. Vehicle capacity validation
   // ====================================================
 
-  const capacity = await env.DB.prepare(`
+  const capacity = await env.DB.prepare(
+    `
     SELECT MAX(passenger_capacity) AS capacity
     FROM vehicles
     WHERE status = 'ACTIVE'
       AND capacity_status = 'VERIFIED'
-  `).first<number>('capacity');
+  `,
+  ).first<number>('capacity');
 
-  if (
-    !capacity ||
-    booking.data.passengers > capacity
-  ) {
+  if (!capacity || booking.data.passengers > capacity) {
     return {
       status: 400 as const,
-      error:
-        'Passenger capacity is unavailable for this request.'
+      error: 'Passenger capacity is unavailable for this request.',
     };
   }
 
@@ -329,8 +295,12 @@ export async function submitBooking(
   // 5. Package selection
   // ====================================================
 
-  if ('packageId' in raw && raw.packageId !== undefined &&
-      (typeof raw.packageId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(raw.packageId))) {
+  if (
+    'packageId' in raw &&
+    raw.packageId !== undefined &&
+    (typeof raw.packageId !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,100}$/.test(raw.packageId))
+  ) {
     return { status: 400 as const, error: 'Invalid tour package.' };
   }
   const packageId =
@@ -349,14 +319,16 @@ export async function submitBooking(
     booking.data,
     key.data,
     undefined,
-    packageId
+    packageId,
   );
 
-  const reference = await env.DB.prepare(`
+  const reference = await env.DB.prepare(
+    `
     SELECT public_reference
     FROM bookings
     WHERE id = ?
-  `)
+  `,
+  )
     .bind(saved.id)
     .first<string>('public_reference');
 
@@ -368,10 +340,7 @@ export async function submitBooking(
   // 7. Generate tracking credentials
   // ====================================================
 
-  const token = await trackingToken(
-    env,
-    reference
-  );
+  const token = await trackingToken(env, reference);
 
   const hash = await hashTrackingToken(token);
 
@@ -379,7 +348,8 @@ export async function submitBooking(
   // Preserve existing credentials during idempotent retries.
   // Increment version to satisfy booking_update_guard.
 
-  await env.DB.prepare(`
+  await env.DB.prepare(
+    `
     UPDATE bookings
     SET
       tracking_token_hash = ?,
@@ -393,19 +363,17 @@ export async function submitBooking(
     WHERE id = ?
       AND tracking_token_hash IS NULL
       AND tracking_expires_at IS NULL
-  `)
-    .bind(
-      hash,
-      TRACKING_PERIOD,
-      saved.id
-    )
+  `,
+  )
+    .bind(hash, TRACKING_PERIOD, saved.id)
     .run();
 
   // ====================================================
   // 8. Verify stored credentials before returning
   // ====================================================
 
-  const tracking = await env.DB.prepare(`
+  const tracking = await env.DB.prepare(
+    `
     SELECT
       created_at,
       requested_end,
@@ -415,18 +383,16 @@ export async function submitBooking(
       tracking_expires_at
     FROM bookings
     WHERE id = ?
-  `)
+  `,
+  )
     .bind(saved.id)
     .first<TrackingRecord>();
 
-  if (
-    !tracking ||
-    !await validateStoredTracking(tracking, token)
-  ) {
+  if (!tracking || !(await validateStoredTracking(tracking, token))) {
     return {
       status: 409 as const,
       error:
-        'Tracking access is unavailable. Contact Laadli Travels for assistance.'
+        'Tracking access is unavailable. Contact Laadli Travels for assistance.',
     };
   }
 
@@ -437,6 +403,6 @@ export async function submitBooking(
   return {
     status: 201 as const,
     reference,
-    trackingToken: token
+    trackingToken: token,
   };
 }

@@ -15,10 +15,18 @@ export function escapeHtml(value: unknown): string {
 // EMAIL HEADER SECURITY
 // ======================================================
 
+function hasControlCharacters(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 31 || code === 127) return true;
+  }
+  return false;
+}
+
 export function safeHeader(value: string): string {
   const cleaned = value.trim();
 
-  if (!cleaned || /[\r\n\x00-\x1F\x7F]/.test(cleaned)) {
+  if (!cleaned || hasControlCharacters(cleaned)) {
     throw new Error('Invalid email header');
   }
 
@@ -29,7 +37,7 @@ export function validEmail(value: string): boolean {
   return (
     value.length <= 254 &&
     /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(value) &&
-    !/[\r\n\x00-\x1F\x7F]/.test(value)
+    !hasControlCharacters(value)
   );
 }
 
@@ -37,10 +45,7 @@ export function validEmail(value: string): boolean {
 // SAFE WEBSITE AND TRACKING LINKS
 // ======================================================
 
-export function safeUrl(
-  value?: string | null
-): string | undefined {
-
+export function safeUrl(value?: string | null): string | undefined {
   if (!value) return undefined;
 
   try {
@@ -50,10 +55,7 @@ export function safeUrl(
       url.protocol === 'http:' &&
       ['localhost', '127.0.0.1'].includes(url.hostname);
 
-    if (
-      url.protocol !== 'https:' &&
-      !localDevelopment
-    ) {
+    if (url.protocol !== 'https:' && !localDevelopment) {
       return undefined;
     }
 
@@ -62,7 +64,6 @@ export function safeUrl(
     }
 
     return url.href;
-
   } catch {
     return undefined;
   }
@@ -72,14 +73,8 @@ export function safeUrl(
 // INDIAN CURRENCY
 // ======================================================
 
-export function formatCurrency(
-  paise?: number
-): string {
-
-  if (
-    typeof paise !== 'number' ||
-    !Number.isFinite(paise)
-  ) {
+export function formatCurrency(paise?: number): string {
+  if (typeof paise !== 'number' || !Number.isFinite(paise)) {
     return 'Not available';
   }
 
@@ -87,7 +82,7 @@ export function formatCurrency(
     style: 'currency',
     currency: 'INR',
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   }).format(paise / 100);
 }
 
@@ -95,14 +90,8 @@ export function formatCurrency(
 // INDIAN STANDARD TIME
 // ======================================================
 
-export function formatDateTime(
-  timestamp?: number
-): string {
-
-  if (
-    typeof timestamp !== 'number' ||
-    !Number.isFinite(timestamp)
-  ) {
+export function formatDateTime(timestamp?: number): string {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) {
     return 'Not available';
   }
 
@@ -112,25 +101,24 @@ export function formatDateTime(
     return 'Not available';
   }
 
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  }).format(date) + ' IST';
+  return (
+    new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(date) + ' IST'
+  );
 }
 
 // ======================================================
 // CUSTOMER GREETING
 // ======================================================
 
-export function firstName(
-  name?: string
-): string {
-
+export function firstName(name?: string): string {
   const cleaned = name?.trim();
 
   if (!cleaned) {
@@ -144,27 +132,19 @@ export function firstName(
 // UTF-8 BASE64
 // ======================================================
 
-export function base64Utf8(
-  value: string
-): string {
-
+export function base64Utf8(value: string): string {
   const bytes = new TextEncoder().encode(value);
 
   let binary = '';
 
   for (let i = 0; i < bytes.length; i += 8192) {
-    binary += String.fromCharCode(
-      ...bytes.subarray(i, i + 8192)
-    );
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   }
 
   return btoa(binary);
 }
 
-export function base64UrlUtf8(
-  value: string
-): string {
-
+export function base64UrlUtf8(value: string): string {
   return base64Utf8(value)
     .replaceAll('+', '-')
     .replaceAll('/', '_')

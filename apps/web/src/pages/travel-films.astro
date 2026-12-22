@@ -2,11 +2,23 @@
 import Page from '../layouts/Page.astro';
 import { PublicModules } from '../features/BusinessModules';
 ---
-<Page title="Travel Films" description="Choose a short cinematic reel, a scenic video or a longer film of your journey through Uttarakhand." parent={{label:'Our Services',href:'/services'}}>
+
+<Page
+  title="Travel Films"
+  description="Choose a short cinematic reel, a scenic video or a longer film of your journey through Uttarakhand."
+  parent={{ label: 'Our Services', href: '/services' }}
+>
   <section class="photo-booking" aria-labelledby="film-request">
     <h2 id="film-request">Plan your travel film</h2>
-    <p>Tell us where you’ll be travelling and when you’d like us to film. We’ll confirm availability and pricing before the shoot.</p>
+    <p>
+      Tell us where you’ll be travelling and when you’d like us to film. We’ll
+      confirm availability and pricing before the shoot.
+    </p>
     <PublicModules client:load mode="photo" film />
   </section>
-  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script
+    is:inline
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+    async
+    defer></script>
 </Page>
