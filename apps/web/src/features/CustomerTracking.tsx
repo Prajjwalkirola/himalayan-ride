@@ -9,6 +9,8 @@ type Data = AdditionData & {
     destination: string;
     requested_start: number;
     requested_end: number;
+    scheduled_end?: number;
+    actual_completion?: number | null;
     passengers: number;
   };
   quote: null | {
@@ -136,8 +138,20 @@ export function CustomerTracking() {
             </strong>
             <p>
               {date(data.booking.requested_start)} –{' '}
-              {date(data.booking.requested_end)} (IST)
+              {date(data.booking.requested_end)} (original booking, IST)
             </p>
+            {data.booking.scheduled_end != null &&
+              data.booking.scheduled_end !== data.booking.requested_end && (
+                <p>
+                  Revised scheduled return: {date(data.booking.scheduled_end)}{' '}
+                  (IST)
+                </p>
+              )}
+            {data.booking.actual_completion != null && (
+              <p>
+                Actual completion: {date(data.booking.actual_completion)} (IST)
+              </p>
+            )}
             <p>{data.booking.passengers} passengers</p>
             <button
               className="button button-outline"

@@ -97,7 +97,7 @@ export async function createBooking(
               `INSERT INTO quotations(id,booking_id,revision,base_paise,charges_paise,discount_paise,total_paise,advance_paise,expires_at,created_at)
         SELECT ?,?,1,p.price_paise,0,0,p.price_paise,p.advance_paise,?,? FROM tour_packages p
         WHERE p.id=? AND p.published=1 AND EXISTS(SELECT 1 FROM package_booking_details d WHERE d.booking_id=? AND d.customized=0) AND p.auto_quote=1 AND p.price_paise>0 AND p.advance_paise<=p.price_paise AND p.pickup=? AND p.title=? AND p.hours*3600=? AND EXISTS(SELECT 1 FROM owner_accounts WHERE id='himalayan-owner' AND status='ACTIVE')
-        AND EXISTS(SELECT 1 FROM vehicles v CROSS JOIN business_settings s WHERE s.id=1 AND v.status='ACTIVE' AND v.capacity_status='VERIFIED' AND v.passenger_capacity>=? AND v.registered_seats=v.passenger_capacity+1 AND NOT EXISTS(SELECT 1 FROM vehicle_reservations r WHERE r.vehicle_id=v.id AND r.status='ACTIVE' AND r.occupied_end>? AND r.occupied_start<?+60*coalesce(v.turnaround_minutes,s.default_turnaround_minutes)))`,
+        AND EXISTS(SELECT 1 FROM vehicles v CROSS JOIN business_settings s WHERE s.id=1 AND v.status='ACTIVE' AND v.capacity_status='VERIFIED' AND v.passenger_capacity>=? AND v.registered_seats=v.passenger_capacity+1 AND NOT EXISTS(SELECT 1 FROM vehicle_reservations r WHERE r.vehicle_id=v.id AND r.status='ACTIVE' AND ((r.occupied_end>? AND r.occupied_start<?+60*coalesce(v.turnaround_minutes,s.default_turnaround_minutes)) OR (r.service_end<=unixepoch() AND EXISTS(SELECT 1 FROM bookings b WHERE b.id=r.booking_id AND b.status='IN_PROGRESS')))))`,
             )
             .bind(
               quoteId,

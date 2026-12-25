@@ -1,41 +1,339 @@
 ---
-import Page from '../layouts/Page.astro';
+import LegalDocument from '../components/LegalDocument.astro';
+
+const sections = [
+  { id: 'overview', label: 'About this policy' },
+  { id: 'collection', label: 'Information we collect' },
+  { id: 'purposes', label: 'How we use information' },
+  { id: 'google', label: 'Google and Gmail API' },
+  { id: 'sharing', label: 'Sharing and service providers' },
+  { id: 'storage', label: 'Storage and security' },
+  { id: 'retention', label: 'Retention and deletion' },
+  { id: 'browser', label: 'Browser storage and external links' },
+  { id: 'rights', label: 'Your choices and rights' },
+  { id: 'children', label: 'Children and other travellers' },
+  { id: 'changes', label: 'Policy updates' },
+  { id: 'contact', label: 'Contact and complaints' },
+];
 ---
 
-<Page
+<LegalDocument
   title="Privacy policy"
-  description="How trip details are handled in the current version of Laadli Travels."
+  description="How Laadli Travels handles your travel, photography, booking and email information."
+  {sections}
 >
-  <div class="prose">
-    <h2>Trip details in your browser</h2>
+  <section id="overview">
+    <h2>About this policy</h2>
     <p>
-      The quick booking form uses temporary storage in your current browser tab
-      to carry trip details to the booking page. The saved draft is cleared when
-      read. When online requests are enabled, we store trip and contact details
-      in Cloudflare D1 to arrange your ride. The owner receives an email
-      notification without your contact details. Cloudflare Turnstile verifies
-      requests. Terminal booking records are eligible for retention review after
-      365 days; deletion is not automatic. No online payments are collected.
-      Contact the business for privacy requests.
-    </p>
-    <h2>Booking addition requests</h2>
-    <p>
-      A private, expiring booking link allows you to request additional services
-      for your existing trip. Your request and the owner's response are stored
-      with the booking and visible to the authorized owner and link holder.
-      Owner notification emails contain the booking reference, not your request
-      text or private link. Do not enter payment credentials or identity
-      documents.
-    </p>
-    <h2>Hosting and direct contact</h2>
-    <p>
-      Hosting infrastructure processes network requests to deliver the site. If
-      you contact the business directly using an available contact link, your
-      chosen phone, messaging or email provider also processes the communication
-      under its own policy.
+      Laadli Travels operates <a href="https://laadlitravels.pages.dev/"
+        >laadlitravels.pages.dev</a
+      > and provides driver-operated travel, tour packages, photography, videography
+      and travel film services in and around Uttarakhand. This policy explains what
+      information the business handles when you browse the website, contact us, submit
+      or manage a booking, request photography or receive service communications.
     </p>
     <p>
-      Use the <a href="/contact">contact page</a> for available contact methods.
+      Customers do not need a Google account to use our booking service. The
+      business is responsible for the information it processes to arrange its
+      services. Please read this policy before submitting details.
     </p>
-  </div>
-</Page>
+  </section>
+
+  <section id="collection">
+    <h2>Information we collect</h2>
+    <ul>
+      <li>
+        <strong>Contact information:</strong> your name, mobile number, email address
+        where supplied, and messages or other details you choose to provide.
+      </li>
+      <li>
+        <strong>Travel information:</strong> pickup location, destination, stops,
+        route, travel dates and times, number of passengers, luggage or other trip
+        requirements, chosen package and requested additions.
+      </li>
+      <li>
+        <strong>Photography requests:</strong> requested service, venue, dates, timing,
+        description and preferences. Photos or videos created or supplied during a
+        service are handled for the agreed work and delivery.
+      </li>
+      <li>
+        <strong>Booking records:</strong> references, quotations, status history,
+        responses, offline payments recorded by the owner, and receipts or reviews
+        you submit.
+      </li>
+      <li>
+        <strong>Technical information:</strong> network and browser information required
+        to serve and protect the website, verification results, session data and request
+        records used to prevent abuse and troubleshoot errors.
+      </li>
+    </ul>
+    <p>
+      We do not ask you to enter Aadhaar, identity documents, bank login
+      details, card numbers, CVV, UPI PINs or one-time payment codes into
+      website forms. Do not include those details in messages, notes or booking
+      additions.
+    </p>
+  </section>
+
+  <section id="purposes">
+    <h2>How we use information</h2>
+    <ul>
+      <li>
+        Respond to inquiries and prepare, review, confirm, change or cancel
+        requested services.
+      </li>
+      <li>
+        Check vehicle availability and suitability, agree a fare, coordinate
+        pickups and deliver the requested journey or photography service.
+      </li>
+      <li>
+        Send operational emails, booking references, quotations, tracking links,
+        confirmations, status changes, payment acknowledgements or follow-up
+        messages relevant to your service.
+      </li>
+      <li>
+        Maintain booking records, resolve disputes, protect the service from
+        misuse and meet applicable accounting and legal obligations.
+      </li>
+      <li>
+        Moderate submitted reviews and display approved material when
+        appropriate permission has been obtained.
+      </li>
+    </ul>
+    <p>
+      We use the information you supply to respond to your request, carry out
+      agreed services and meet legitimate operational or legal needs, with
+      consent where required. We do not sell personal information, use it for
+      targeted advertising or use Google user data to train AI models. Booking
+      details are not collected for unrelated marketing.
+    </p>
+  </section>
+
+  <section id="google">
+    <h2>Google OAuth and Gmail API</h2>
+    <p>
+      Laadli Travels uses Google OAuth 2.0 and the Gmail API to send
+      service-related emails from a Gmail account authorized by the business
+      owner. The requested Gmail permission is <code
+        >https://www.googleapis.com/auth/gmail.send</code
+      >. This permission is used to send messages on behalf of the authorized
+      sender.
+    </p>
+    <h3>Data accessed and actions performed</h3>
+    <p>
+      Our backend exchanges the sender's OAuth refresh token for an access token
+      and submits outgoing email messages to Gmail. It receives the result of
+      the sending request to determine whether delivery was accepted for
+      processing or needs retrying. We do not use this permission to read inbox
+      messages, search mail, download attachments, access contacts, modify or
+      delete existing messages, or access customers' Google accounts. Customer
+      email addresses come from the details customers provide to Laadli Travels,
+      not from a Google account connection.
+    </p>
+    <h3>How Google data is used, stored and shared</h3>
+    <p>
+      The business uses the authorization only for transactional communications
+      relating to travel, tour package, photography and other service requests.
+      Gmail processes the recipient address, message content and ordinary email
+      metadata needed to transmit the message. The recipient and their mail
+      provider may retain the resulting email. Internal notification records
+      retain delivery state and retry information to support the service; Google
+      account mailbox contents are not imported into our booking database.
+    </p>
+    <p>
+      OAuth credentials, including the authorized sender's refresh token, are
+      held in protected backend secret configuration rather than public website
+      code. Access tokens are obtained when needed to send emails. The refresh
+      token is retained while the email integration is authorized and needed; it
+      can be revoked and removed or replaced by the operator. We do not sell,
+      disclose for advertising or otherwise repurpose Google API data. Any
+      transfer of Google API data is limited to operating the authorized
+      service, with appropriate consent, security, or legal requirements, in
+      accordance with Google's rules.
+    </p>
+    <h3>Limited Use and revoking access</h3>
+    <p>
+      Laadli Travels' use and transfer of information received from Google APIs
+      adheres to the <a
+        href="https://developers.google.com/terms/api-services-user-data-policy"
+        >Google API Services User Data Policy</a
+      >, including its Limited Use requirements. Google's own processing is
+      explained in the <a href="https://policies.google.com/privacy"
+        >Google Privacy Policy</a
+      >.
+    </p>
+    <p>
+      The authorized Gmail account holder may withdraw authorization at any time
+      using <a href="https://myaccount.google.com/connections"
+        >Google account connections</a
+      >. Revocation stops future authorized sends; it does not recall emails
+      already delivered. The operator can remove the associated credentials, and
+      the account holder can request deletion or a copy of any applicable
+      retained Google-derived data through the contact details below. We will
+      handle those requests subject to necessary legal retention.
+    </p>
+  </section>
+
+  <section id="sharing">
+    <h2>Sharing and service providers</h2>
+    <p>
+      We limit disclosures to what is reasonably needed for the service. The
+      business owner and authorized personnel manage requests. An assigned
+      driver or photographer may receive necessary contact, location, timing and
+      service details to perform the work. Unnecessary customer or payment
+      information should not be shared with them.
+    </p>
+    <ul>
+      <li>
+        <strong>Cloudflare:</strong> website hosting, backend processing, D1 database
+        storage, bot verification (Turnstile) and security. See <a
+          href="https://www.cloudflare.com/privacypolicy/"
+          >Cloudflare's privacy policy</a
+        >.
+      </li>
+      <li>
+        <strong>Google:</strong> OAuth authorization and Gmail transactional email
+        delivery, as described above.
+      </li>
+      <li>
+        <strong>ImageKit:</strong> storage and delivery of website media and published
+        portfolio photographs when used. See <a
+          href="https://imagekit.io/privacy-policy/"
+          >ImageKit's privacy policy</a
+        >.
+      </li>
+      <li>
+        <strong>Communication and navigation services:</strong> when you choose to
+        contact us by phone, email or WhatsApp, or follow an external map or navigation
+        link, the respective service also processes information under its own terms.
+      </li>
+    </ul>
+    <p>
+      Providers may operate or process information outside India, subject to
+      applicable law and their own safeguards. We may disclose information when
+      legally required or reasonably necessary to protect safety, investigate
+      fraud, or resolve a legitimate dispute. We do not give advertisers or data
+      brokers access to booking records.
+    </p>
+    <p>
+      Customer photography or videos are not intended for public portfolio use
+      unless appropriate separate permission is obtained. Where permission
+      covers identifiable people other than the customer, necessary permissions
+      should also be obtained from them.
+    </p>
+  </section>
+
+  <section id="storage">
+    <h2>Storage and security</h2>
+    <p>
+      Booking and service records are stored using the backend database. We use
+      HTTPS for website communication, restricted owner access, server-side
+      validation, protected secret bindings and abuse-prevention tools. Private
+      booking-tracking links expire and should be kept confidential; anyone who
+      obtains a valid link may be able to view the associated information.
+    </p>
+    <p>
+      We take reasonable measures to prevent unauthorized access, misuse and
+      loss. No network transmission, ordinary email, device or storage system is
+      completely secure. Email is not end-to-end encrypted by this website. If a
+      personal data incident occurs, we will take appropriate steps and notify
+      affected people or authorities where required by law.
+    </p>
+  </section>
+
+  <section id="retention">
+    <h2>Retention and deletion</h2>
+    <ul>
+      <li>
+        <strong>Bookings:</strong> records are retained while a request or trip is
+        active. Under the current default booking policy, completed, cancelled, rejected
+        or expired bookings become eligible for retention review 365 days after reaching
+        that state. This is a review threshold, not an automatic deletion guarantee.
+      </li>
+      <li>
+        <strong
+          >Inquiries, photography requests, reviews and communications:</strong
+        > retained as reasonably needed to arrange services, deliver work, answer
+        follow-up requests and resolve complaints. Ask us about deletion when the
+        information is no longer necessary.
+      </li>
+      <li>
+        <strong>Technical records and credentials:</strong> retained as needed for
+        security, troubleshooting and service authorization. Expired tracking access
+        and session validity are controlled separately from deletion of stored records.
+      </li>
+      <li>
+        <strong>Payment and other required records:</strong> may be retained longer
+        where needed for applicable tax, accounting, legal or dispute obligations.
+      </li>
+    </ul>
+    <p>
+      When handling a deletion request, we will review the records held and
+      remove or de-identify information that is no longer needed and can
+      lawfully be removed. Backup copies and third-party email copies may be
+      subject to separate retention and deletion procedures. Delivered emails in
+      another person's mailbox cannot be erased by this website.
+    </p>
+  </section>
+
+  <section id="browser">
+    <h2>Browser storage and external links</h2>
+    <p>
+      The quick booking form uses temporary in-tab browser storage to carry trip
+      details to the booking page. Necessary cookies or other browser storage
+      may support owner sign-in, security and verification. Cloudflare Turnstile
+      processes technical signals to distinguish ordinary visitors from abusive
+      automated requests.
+    </p>
+    <p>
+      You can clear browser storage or use browser settings to control cookies,
+      though disabling necessary storage or blocking verification may prevent
+      some features from working. If you open an external link, that provider's
+      policy applies to the information it receives. Location information used
+      for a trip is based on the pickup or destination you supply; any device
+      location feature, if offered, requires your choice and browser permission.
+    </p>
+  </section>
+
+  <section id="rights">
+    <h2>Your choices and rights</h2>
+    <p>
+      You may contact us to ask what personal information we hold about you,
+      request access or a copy, correct inaccurate information, request erasure,
+      withdraw a consent you provided or raise a privacy concern. Where
+      applicable, you may exercise other rights available under Indian data
+      protection law. We may ask for proportionate verification so we do not
+      disclose someone else's information.
+    </p>
+    <p>
+      Withdrawal of consent does not invalidate lawful processing already
+      carried out and may affect our ability to continue a requested service.
+      Deletion may be limited by necessary lawful obligations. Essential booking
+      messages relate to a service you requested; contact us if you want to stop
+      further communications or change your contact details.
+    </p>
+  </section>
+
+  <section id="children">
+    <h2>Children and other travellers</h2>
+    <p>
+      Booking and paid service requests should be made by an adult or an
+      authorized parent or guardian. Children may travel with appropriate
+      supervision. We do not intentionally request separate accounts or
+      unnecessary personal information about children. A person supplying
+      another traveller's information should have permission to do so. Please
+      contact us if a child's information was supplied without appropriate
+      authorization.
+    </p>
+  </section>
+
+  <section id="changes">
+    <h2>Policy updates</h2>
+    <p>
+      We may update this notice as services, providers or legal requirements
+      change. The latest version will be available at this page, with its
+      revision date. Where a material change requires a fresh notice or consent,
+      we will provide it as appropriate.
+    </p>
+  </section>
+</LegalDocument>

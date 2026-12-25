@@ -1,0 +1,281 @@
+---
+import Page from '../layouts/Page.astro';
+import { business } from '../config/business';
+
+interface Props {
+  title: string;
+  description: string;
+  sections: { id: string; label: string }[];
+}
+const { title, description, sections } = Astro.props;
+const currentPath = Astro.url.pathname.replace(/\/$/, '').replace(/\.html$/, '');
+const policies = [
+  { href: '/privacy', label: 'Privacy policy' },
+  { href: '/terms', label: 'Terms of service' },
+  { href: '/cancellation-policy', label: 'Cancellation and refund policy' },
+];
+---
+
+<Page {title} {description}>
+  <div class="legal-layout">
+    <aside class="legal-sidebar">
+      <nav aria-label="On this page">
+        <p class="legal-nav-title">On this page</p>
+        <ol class="legal-contents" role="list">
+          {
+            sections.map(({ id, label }, index) => (
+              <li>
+                <a class="legal-section-link" href={`#${id}`}>
+                  <span class="legal-section-number" aria-hidden="true">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span class="legal-section-label">{label}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </nav>
+      <nav class="legal-related" aria-label="Related policies">
+        <p class="legal-related-title">Legal information</p>
+        {
+          policies.map(({ href, label }) => (
+            <a
+              class="legal-policy-link"
+              href={href}
+              aria-current={currentPath === href ? 'page' : undefined}
+            >
+              <span>{label}</span>
+              <span class="legal-policy-arrow" aria-hidden="true">›</span>
+            </a>
+          ))
+        }
+      </nav>
+    </aside>
+    <article class="legal-document">
+      <p class="legal-date">
+        Last updated: <time datetime="2026-12-25">25 December 2026</time>
+      </p>
+      <slot />
+      <section id="contact">
+        <h2>Contact and complaints</h2>
+        <p>
+          For questions, privacy requests or complaints, contact Laadli Travels
+          in {business.location}, India. Include your booking reference if
+          relevant, but do not send passwords, OTPs, payment credentials or
+          identity documents.
+        </p>
+        <ul>
+          {
+            business.email && (
+              <li>
+                Email: <a href={`mailto:${business.email}`}>{business.email}</a>
+              </li>
+            )
+          }
+          {
+            business.phone && (
+              <li>
+                Phone: <a href={`tel:${business.phone}`}>
+                  {business.phone.replace(/^(\+91)(\d{5})(\d{5})$/, '$1 $2 $3')}
+                </a>
+              </li>
+            )
+          }
+          <li><a href="/contact">Business contact page</a></li>
+        </ul>
+        <p>
+          We will acknowledge and address concerns as promptly as reasonably
+          possible and within any applicable legal deadlines. You retain the
+          right to seek assistance from the appropriate authorities or consumer
+          forum.
+        </p>
+      </section>
+    </article>
+  </div>
+</Page>
+
+<style>
+  .legal-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+    gap: clamp(1.25rem, 4vw, 3rem);
+    align-items: start;
+    max-width: 75rem;
+    margin-inline: auto;
+  }
+  .legal-sidebar {
+    min-width: 0;
+    padding: 1rem;
+    background: #fff;
+    border: 1px solid var(--color-line, #d9dedc);
+    border-radius: 14px;
+  }
+  .legal-nav-title {
+    margin: 0 0 0.65rem;
+    padding: 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-navy, #102c43);
+  }
+  .legal-contents {
+    display: grid;
+    gap: 0.15rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .legal-contents li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .legal-contents li::marker {
+    content: '';
+  }
+  .legal-section-link,
+  .legal-policy-link {
+    display: grid;
+    align-items: start;
+    gap: 0.65rem;
+    padding: 0.55rem 0.5rem;
+    border-radius: 7px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #344b58;
+    text-decoration: none;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .legal-section-link {
+    grid-template-columns: 2ch minmax(0, 1fr);
+  }
+  .legal-section-number {
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: #806127;
+    line-height: inherit;
+  }
+  .legal-section-label,
+  .legal-policy-link span:first-child {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .legal-section-link:hover,
+  .legal-policy-link:hover {
+    color: #102c43;
+    background: #f3f5f5;
+  }
+  .legal-section-link:focus-visible,
+  .legal-policy-link:focus-visible {
+    outline: 2px solid #806127;
+    outline-offset: 2px;
+  }
+  .legal-related {
+    border-top: 1px solid var(--color-line, #d9dedc);
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    display: grid;
+    gap: 0.15rem;
+  }
+  .legal-related-title {
+    margin: 0 0 0.25rem;
+    padding: 0 0.5rem;
+    color: #586a72;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .legal-policy-link {
+    grid-template-columns: minmax(0, 1fr) 1ch;
+  }
+  .legal-policy-arrow {
+    color: #806127;
+    font-size: 1.1rem;
+    line-height: 1.2;
+  }
+  .legal-policy-link[aria-current='page'] {
+    background: #edf1f3;
+    color: #102c43;
+    font-weight: 700;
+    box-shadow: inset 3px 0 #806127;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .legal-section-link,
+    .legal-policy-link {
+      transition: none;
+    }
+  }
+  .legal-document {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--color-line, #d9dedc);
+    border-radius: 10px;
+    padding: clamp(1.15rem, 3vw, 2.5rem);
+    line-height: 1.75;
+    color: #283d4b;
+    overflow-wrap: anywhere;
+  }
+  .legal-date {
+    margin: 0 0 1.3rem;
+    color: #4c625e;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .legal-document :global(section) {
+    scroll-margin-top: 8rem;
+  }
+  .legal-document :global(section + section) {
+    margin-top: 1.7rem;
+    padding-top: 1.3rem;
+    border-top: 1px solid #e0e6e2;
+  }
+  .legal-document :global(h2) {
+    font-size: clamp(1.23rem, 2.6vw, 1.55rem);
+    color: var(--color-navy, #102c43);
+    margin: 0 0 0.6rem;
+    line-height: 1.35;
+  }
+  .legal-document :global(h3) {
+    font-size: 1.07rem;
+    margin: 1rem 0 0.35rem;
+    line-height: 1.5;
+    color: var(--color-navy, #102c43);
+  }
+  .legal-document :global(p + p),
+  .legal-document :global(p + ul),
+  .legal-document :global(ul + p) {
+    margin-top: 0.65rem;
+  }
+  .legal-document :global(ul) {
+    list-style: disc;
+    padding-inline-start: 1.4rem;
+  }
+  .legal-document :global(li + li) {
+    margin-top: 0.32rem;
+  }
+  .legal-document :global(a) {
+    color: #31574e;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 820px) {
+    .legal-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media print {
+    .legal-sidebar {
+      display: none;
+    }
+    .legal-layout {
+      display: block;
+    }
+    .legal-document {
+      border: 0;
+      padding: 0;
+    }
+  }
+</style>

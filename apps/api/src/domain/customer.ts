@@ -323,6 +323,9 @@ export async function customerRequest(env: MailBindings, request: Request) {
   // 12. Explicitly whitelist public booking fields.
   // Never expose internal security metadata.
 
+  const schedule = await env.DB.prepare(
+    'SELECT scheduled_end,actual_completion FROM vehicle_schedule WHERE booking_id=?',
+  ).bind(booking.id).first<{ scheduled_end: number; actual_completion: number | null }>();
   const publicBooking = {
     public_reference: booking.public_reference,
     status: booking.status,
@@ -330,6 +333,8 @@ export async function customerRequest(env: MailBindings, request: Request) {
     destination: booking.destination,
     requested_start: booking.requested_start,
     requested_end: booking.requested_end,
+    scheduled_end: schedule?.scheduled_end ?? booking.requested_end,
+    actual_completion: schedule?.actual_completion ?? null,
     passengers: booking.passengers,
   };
 

@@ -6,7 +6,7 @@ import {
   policySchema,
   durationSchema,
 } from '@himalayan/validation/reservation';
-import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import {
   businessSettings,
@@ -168,8 +168,12 @@ export async function checkAvailability(
           and(
             eq(vehicleReservations.vehicleId, input.vehicleId),
             sql`${vehicleReservations.status} = 'ACTIVE'`,
-            gt(vehicleReservations.occupiedEnd, input.start),
-            lt(vehicleReservations.occupiedStart, plan.occupiedEnd),
+            sql`((${vehicleReservations.occupiedEnd} > ${input.start}
+              AND ${vehicleReservations.occupiedStart} < ${plan.occupiedEnd})
+              OR (${vehicleReservations.serviceEnd} <= unixepoch() AND EXISTS (
+                SELECT 1 FROM bookings b WHERE b.id=${vehicleReservations.bookingId}
+                AND b.status='IN_PROGRESS'
+              )))`,
           ),
         )
         .limit(1)
@@ -220,5 +224,65 @@ export async function getPublicVehicle(db: D1Database, id: string) {
       passengerCapacity:
         capacityStatus === 'VERIFIED' ? passengerCapacity : null,
     };
+  });
+}
+
+// Public requests without an explicit vehicle are checked against the fleet.
+export async function checkFleetAvailability(
+  db: D1Database,
+  input: Omit<TripInterval, 'vehicleId'>,
+): Promise<Availability> {
+  if (
+    !intervalSchema.safeParse({ start: input.start, end: input.serviceEnd })
+      .success ||
+    input.start < utcNow()
+  )
+    return { status: 'INVALID_TIME_RANGE' };
+  if (!passengerSchema.safeParse(input.passengers).success)
+    return { status: 'INVALID_PASSENGERS' };
+  if (input.repositionMinutes === null)
+    return { status: 'REPOSITIONING_REQUIRED' };
+  if (!durationSchema.safeParse(input.repositionMinutes).success)
+    return { status: 'INVALID_TIME_RANGE' };
+  const policy = await getPolicy(db);
+  if (!policy.configurationReady) return { status: 'CONFIGURATION_REQUIRED' };
+  return readOrWrite(async () => {
+    const eligible = await db
+      .prepare(
+        `
+      SELECT v.id, coalesce(v.turnaround_minutes,?) AS turnaround
+      FROM vehicles v WHERE v.status='ACTIVE' AND v.capacity_status='VERIFIED'
+        AND v.passenger_capacity>=? AND v.registered_seats=v.passenger_capacity+1
+        AND v.manufacturer IS NOT NULL AND length(trim(v.manufacturer))>0
+        AND ?+60*(coalesce(v.turnaround_minutes,?)+?)<=253402300799
+        AND NOT EXISTS (
+          SELECT 1 FROM vehicle_reservations r LEFT JOIN bookings b ON b.id=r.booking_id
+          WHERE r.vehicle_id=v.id AND r.status='ACTIVE'
+            AND ((r.occupied_end>? AND r.occupied_start<?+60*(coalesce(v.turnaround_minutes,?)+?))
+              OR (b.status='IN_PROGRESS' AND r.service_end<=unixepoch()))
+        )
+      ORDER BY turnaround, v.id LIMIT 1
+    `,
+      )
+      .bind(
+        policy.defaultTurnaroundMinutes,
+        input.passengers,
+        input.serviceEnd,
+        policy.defaultTurnaroundMinutes,
+        input.repositionMinutes,
+        input.start,
+        input.serviceEnd,
+        policy.defaultTurnaroundMinutes,
+        input.repositionMinutes,
+      )
+      .first<{ id: string; turnaround: number }>();
+    return eligible
+      ? {
+          status: 'AVAILABLE_FOR_REQUEST',
+          occupiedEnd:
+            input.serviceEnd +
+            60 * (eligible.turnaround + input.repositionMinutes!),
+        }
+      : { status: 'UNAVAILABLE' };
   });
 }

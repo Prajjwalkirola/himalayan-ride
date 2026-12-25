@@ -1,22 +1,281 @@
 ---
-import Page from '../layouts/Page.astro';
+import LegalDocument from '../components/LegalDocument.astro';
+
+const sections = [
+  { id: 'scope', label: 'About these terms' },
+  { id: 'requests', label: 'Requests and confirmation' },
+  { id: 'prices', label: 'Pricing and payments' },
+  { id: 'changes', label: 'Changes, cancellations and refunds' },
+  { id: 'travel', label: 'Travel and passenger responsibilities' },
+  { id: 'media', label: 'Photography and travel films' },
+  { id: 'account', label: 'Tracking and communications' },
+  { id: 'use', label: 'Acceptable use and website content' },
+  { id: 'availability', label: 'Availability and liability' },
+  { id: 'privacy', label: 'Privacy and external services' },
+  { id: 'law', label: 'Applicable law and revisions' },
+  { id: 'contact', label: 'Contact and complaints' },
+];
 ---
 
-<Page
-  title="Terms and conditions"
-  description="Information about arranging a ride with Laadli Travels."
+<LegalDocument
+  title="Terms of service"
+  description="The conditions for requesting and receiving travel, tour packages, photography and other Laadli Travels services."
+  {sections}
 >
-  <div class="prose">
-    <h2>Ride arrangements</h2>
+  <section id="scope">
+    <h2>About these terms</h2>
     <p>
-      Information on this website is for trip planning. Agree on routing,
-      passenger and luggage requirements, the fare and any payment terms
-      directly with the owner before relying on a reservation.
+      These terms apply to use of <a href="https://laadlitravels.pages.dev/"
+        >laadlitravels.pages.dev</a
+      > and arrangements made with Laadli Travels, based in the Bhimtal–Nainital area
+      of Uttarakhand, India. Our services include driver-operated journeys, local
+      sightseeing, airport and railway transfers, outstation travel, tour packages,
+      photography, videography and travel films.
     </p>
-    <h2>Trip changes</h2>
     <p>
-      Read the <a href="/cancellation-policy">cancellation policy</a> and agree on
-      any applicable trip-specific charges before confirming a ride.
+      Read these terms before submitting a request. Any specific arrangement
+      accepted by both you and the business supplements these terms. Nothing
+      here overrides mandatory rights under applicable law.
     </p>
-  </div>
-</Page>
+  </section>
+
+  <section id="requests">
+    <h2>Requests and confirmation</h2>
+    <ul>
+      <li>
+        You must be at least 18 years old or have an authorized adult make your
+        booking. Supply accurate contact, travel and passenger details and have
+        permission to provide information about other travellers.
+      </li>
+      <li>
+        Submitting a request, receiving a booking reference or viewing a package
+        does not by itself reserve a vehicle, driver, photographer or time slot.
+      </li>
+      <li>
+        We review dates, vehicle capacity, travel requirements and availability.
+        Where applicable, we send a quotation or the listed package amount and
+        agreed service details. A confirmed booking requires confirmation from
+        Laadli Travels and satisfaction of any advance-payment conditions
+        disclosed and agreed before confirmation.
+      </li>
+      <li>
+        Review the agreed pickup, destination, dates, vehicle or service,
+        passenger count, fare, inclusions and payment conditions. Tell us
+        promptly about errors. Assigned vehicle and driver details will be
+        shared when available and relevant to the service.
+      </li>
+      <li>
+        You may request additions to an existing booking using the private
+        booking link or by contacting the business. Extra stops, services or
+        changes are not confirmed until accepted by the business, with any
+        adjusted price and schedule agreed.
+      </li>
+    </ul>
+  </section>
+
+  <section id="prices">
+    <h2>Pricing and payments</h2>
+    <p>
+      Prices are in Indian rupees unless expressly stated otherwise. General
+      travel arrangements are priced by quotation; published tour packages may
+      show a listed price. The final agreed amount, included items, applicable
+      taxes, tolls, parking, accommodation, entry charges or other costs should
+      be communicated before you accept the arrangement. A variable or optional
+      expense should be identified rather than presented as included if it is
+      not.
+    </p>
+    <p>
+      Any advance, balance due and payment deadline must be agreed before
+      confirmation. This website does not itself collect card details, UPI
+      credentials or process an online payment checkout. Where offered, direct
+      UPI, bank transfer, cash or another offline arrangement must follow the
+      business's verified payment instructions. Confirm the recipient and amount
+      independently if anything changes. Do not disclose PINs, OTPs or banking
+      credentials to drivers or staff.
+    </p>
+    <p>
+      We may record payment references and amounts in the booking system and
+      provide acknowledgements. Taking a payment screenshot or submitting a
+      reference is not proof of settled funds; the business verifies receipt
+      before treating an amount as paid. If you believe the payment record is
+      incorrect, contact us with the relevant reference.
+    </p>
+    <p>
+      Additional charges for customer-requested work or route changes must be
+      disclosed and agreed before the additional service is supplied, except for
+      lawful costs necessarily incurred in an emergency. The business will not
+      unilaterally increase an accepted base fare without a lawful or mutually
+      agreed reason.
+    </p>
+  </section>
+
+  <section id="changes">
+    <h2>Changes, cancellations and refunds</h2>
+    <p>
+      Contact Laadli Travels as early as possible to cancel or reschedule, or
+      use an available booking-management option. Availability, timing,
+      service-specific advance requirements, cancellation fees and refund
+      conditions must be communicated before confirmation. Refer to the <a
+        href="/cancellation-policy">cancellation policy</a
+      > for the applicable process.
+    </p>
+    <p>
+      We do not impose a universal cancellation fee or promise a universal
+      refund percentage through this page. Any permitted deduction must follow
+      the agreed terms and applicable law. When we cannot provide an agreed
+      service, we will contact you to discuss an appropriate replacement,
+      rescheduling or refund. Accepted refunds will be processed through an
+      appropriate agreed method within a reasonable period and any applicable
+      legal deadline. Your statutory consumer rights remain unaffected.
+    </p>
+  </section>
+
+  <section id="travel">
+    <h2>Travel and passenger responsibilities</h2>
+    <ul>
+      <li>
+        Arrive at the agreed pickup point on time, remain reachable and
+        communicate significant changes promptly.
+      </li>
+      <li>
+        Follow lawful driver instructions, use seat belts where provided, and
+        respect the vehicle's verified passenger and luggage capacity. Do not
+        request unsafe driving, illegal stops or overcrowding.
+      </li>
+      <li>
+        Do not carry unlawful or dangerous items. Tell us in advance if you have
+        special accessibility, child seating, luggage or travel requirements so
+        suitability can be assessed.
+      </li>
+      <li>
+        Respect drivers, staff, other passengers, local communities, religious
+        sites and photography restrictions. Harassment, violence or materially
+        unsafe conduct may justify stopping or refusing service, subject to law
+        and reasonable arrangements for safety.
+      </li>
+    </ul>
+    <p>
+      Mountain journeys can be affected by weather, landslides, traffic, road
+      closures, official restrictions and temple or attraction opening times.
+      Actual routes and timing may change for safety. We will explain material
+      changes as soon as practicable and seek agreement on alternatives and any
+      price consequences.
+    </p>
+    <p>
+      Keep your belongings secure and report any lost items promptly. Liability
+      for loss, damage or injury is determined by the circumstances and
+      applicable law; this section does not remove liability that cannot legally
+      be excluded.
+    </p>
+  </section>
+
+  <section id="media">
+    <h2>Photography, videography and travel films</h2>
+    <p>
+      Before confirming a shoot, agree on the location, schedule, coverage,
+      deliverables, editing, expected delivery dates, applicable usage rights,
+      permission for filming at the venue and any extra costs. Weather, venue
+      access and safety may require changes.
+    </p>
+    <p>
+      Rights in photographs or films, permitted personal or commercial usage,
+      editing and delivery commitments are governed by the written service
+      arrangement and applicable intellectual property law. Customers retain
+      rights they already hold in material they provide and authorize the
+      business to use that material only as necessary to fulfil the agreed
+      service. You must have permission to share third-party material.
+    </p>
+    <p>
+      Public use of identifiable customer photography, films or testimonials in
+      the website portfolio, promotions or social channels requires appropriate
+      separate permission. You may decline promotional use without making it a
+      condition of ordinary service. A submitted review may be moderated for
+      privacy, accuracy and abuse before publication.
+    </p>
+  </section>
+
+  <section id="account">
+    <h2>Booking tracking and communications</h2>
+    <p>
+      Keep your booking reference, tracking link and email secure. Authorized
+      link holders may be able to see booking details and submit changes. If a
+      link is lost, use the <a href="/find-booking">Find My Booking</a> page or contact
+      the business. Notify us if you suspect unauthorized access.
+    </p>
+    <p>
+      We send service-related communications to the details you supply. Email
+      delivery can be delayed or fail. If you have not received a confirmation
+      or there is a discrepancy, check your booking status or contact us before
+      travelling. A request acknowledgement is not a confirmation of
+      availability or payment.
+    </p>
+  </section>
+
+  <section id="use">
+    <h2>Acceptable use and website content</h2>
+    <p>
+      Do not submit fraudulent bookings, misuse another person's details, bypass
+      security controls, interfere with the service, scrape private records,
+      upload unlawful material or access owner functions without authorization.
+      We may restrict abuse and cooperate with authorities where necessary,
+      consistent with applicable law.
+    </p>
+    <p>
+      Website content, branding and images may be owned or licensed by Laadli
+      Travels or other rights holders. You may browse the site for service
+      information. Any further copying or commercial use must respect the
+      applicable rights and licenses. See the <a href="/image-credits"
+        >image credits</a
+      > for attributed destination imagery. Photos and route descriptions are illustrative
+      and are not guarantees of conditions or availability.
+    </p>
+  </section>
+
+  <section id="availability">
+    <h2>Availability and liability</h2>
+    <p>
+      We aim to keep the site and service information accurate and available.
+      Maintenance, network outages, technical faults and external providers can
+      temporarily interrupt booking or notifications. Contact us directly if the
+      website is unavailable.
+    </p>
+    <p>
+      Events beyond reasonable control may affect service delivery. We will take
+      reasonable steps to communicate and mitigate disruptions. Remedies,
+      refunds and liability will be determined by the agreed arrangement, the
+      actual circumstances and applicable law. Nothing in these terms excludes
+      liability for fraud, negligence, injury or any other obligation to the
+      extent it cannot lawfully be excluded, nor limits mandatory consumer
+      remedies.
+    </p>
+  </section>
+
+  <section id="privacy">
+    <h2>Privacy and external services</h2>
+    <p>
+      The <a href="/privacy">privacy policy</a> describes booking data, security,
+      retention and our limited use of the Gmail API. Third-party messaging, navigation,
+      payment providers and websites have their own terms and privacy policies. These
+      external services do not change Laadli Travels' responsibilities under applicable
+      law.
+    </p>
+  </section>
+
+  <section id="law">
+    <h2>Applicable law and revisions</h2>
+    <p>
+      These terms are governed by the applicable laws of India. Disputes should
+      first be raised through the business contact page so we have an
+      opportunity to resolve them. If unresolved, either party may pursue
+      available remedies in a competent court, consumer commission or other
+      appropriate forum. These terms do not limit any legally available forum or
+      remedy.
+    </p>
+    <p>
+      Revised terms will be published here with an updated revision date and
+      apply to future use. We will not retrospectively change the agreed fare or
+      material terms of an existing confirmed booking without lawful grounds or
+      mutual agreement.
+    </p>
+  </section>
+</LegalDocument>

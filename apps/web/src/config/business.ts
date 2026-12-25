@@ -1,5 +1,5 @@
 const indianNumber = /^\+91[6-9]\d{9}$/;
-const phone = import.meta.env.PUBLIC_BUSINESS_PHONE?.trim();
+const phone = '+919997713409';
 const whatsapp = import.meta.env.PUBLIC_BUSINESS_WHATSAPP?.trim();
 const email = import.meta.env.PUBLIC_BUSINESS_EMAIL?.trim();
 

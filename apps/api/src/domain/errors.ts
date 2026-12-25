@@ -9,6 +9,7 @@ const errors = {
   REPOSITIONING_REQUIRED: 'Repositioning time must be confirmed.',
   RESERVATION_CONFLICT:
     'The vehicle is already occupied during the requested interval.',
+  COMPLETION_CONFLICT: 'The actual completion and buffer overlap another vehicle reservation. Resolve that booking or block before recording completion.',
   INVALID_RESERVATION: 'The reservation cannot be applied.',
   CONFIRMATION_REQUIRES_RESERVATION:
     'Confirmation requires an active reservation.',

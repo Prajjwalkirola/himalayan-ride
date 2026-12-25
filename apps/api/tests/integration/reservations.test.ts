@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   checkAvailability,
+  checkFleetAvailability,
   getPolicy,
   getPublicVehicle,
   validateCapacity,
@@ -11,6 +12,7 @@ import {
   transitionBooking,
 } from '../../src/domain/bookings';
 import { utcNow } from '../../src/domain/errors';
+import { getFleetCalendar } from '../../src/domain/fleet-calendar';
 import app from '../../src/index';
 import {
   getOfflineAdvanceStatus,
@@ -24,6 +26,7 @@ import {
 import {
   confirmBooking,
   reserveStandalone,
+  extendBooking,
 } from '../../src/domain/reservations';
 import { migrate, newLocalDatabase } from './local-d1';
 
@@ -1001,4 +1004,417 @@ it('stores only digest-shaped session and tracking material and exposes neither 
       expect(body).not.toContain(secret);
     }
   }
+});
+
+it('releases an early-completed five-day trip after its snapshotted buffer and preserves the original dates', async () => {
+  const fixture = await useFixture();
+  const second = await useFixture();
+  const startAt = start;
+  const scheduled = startAt + 5 * 86400;
+  const actual = startAt + 3 * 86400 + 5 * 3600;
+  const booking = await createBooking(
+    db,
+    { ...draft(), requestedStart: startAt, requestedEnd: scheduled },
+    operationKey(),
+    now,
+  );
+  const q = await createQuotation(db, booking.id, 1, now + 7200, quote);
+  await issueQuotation(db, q);
+  await transitionBooking(db, {
+    id: booking.id,
+    expectedVersion: 0,
+    to: 'QUOTED',
+    actor: activeOwner,
+  });
+  await acceptQuotation(db, q, {
+    kind: 'OWNER',
+    ownerId,
+    reason: 'Synthetic agreement',
+  });
+  const { id: rid } = await confirmBooking(
+    db,
+    {
+      ...fixture,
+      bookingId: booking.id,
+      quotationId: q,
+      expectedVersion: 1,
+      repositionMinutes: 0,
+    },
+    operationKey(),
+  );
+  const overlap = {
+    vehicleId: fixture.vehicleId,
+    start: startAt,
+    serviceEnd: scheduled,
+    passengers: 4,
+    repositionMinutes: 0,
+  };
+  expect(await checkAvailability(db, overlap)).toMatchObject({
+    status: 'UNAVAILABLE',
+  });
+  expect(
+    await checkAvailability(db, { ...overlap, vehicleId: second.vehicleId }),
+  ).toMatchObject({ status: 'AVAILABLE_FOR_REQUEST' });
+  await expect(
+    transitionBooking(
+      db,
+      {
+        id: booking.id,
+        expectedVersion: 2,
+        to: 'IN_PROGRESS',
+        actor: activeOwner,
+      },
+      startAt - 1,
+    ),
+  ).rejects.toMatchObject({ code: 'INVALID_TIME_RANGE' });
+  await transitionBooking(
+    db,
+    {
+      id: booking.id,
+      expectedVersion: 2,
+      to: 'IN_PROGRESS',
+      actor: activeOwner,
+    },
+    startAt,
+  );
+  await transitionBooking(
+    db,
+    { id: booking.id, expectedVersion: 3, to: 'COMPLETED', actor: activeOwner },
+    actual,
+  );
+  expect(
+    await db
+      .prepare(
+        'SELECT requested_start,requested_end,terminal_at FROM bookings WHERE id=?',
+      )
+      .bind(booking.id)
+      .first(),
+  ).toEqual({
+    requested_start: startAt,
+    requested_end: scheduled,
+    terminal_at: actual,
+  });
+  expect(
+    await db
+      .prepare(
+        'SELECT scheduled_end,actual_completion,occupied_end FROM vehicle_schedule WHERE id=?',
+      )
+      .bind(rid)
+      .first(),
+  ).toEqual({
+    scheduled_end: scheduled,
+    actual_completion: actual,
+    occupied_end: actual + 3600,
+  });
+  const newTrip = {
+    ...overlap,
+    start: actual + 3600,
+    serviceEnd: actual + 7200,
+  };
+  expect(
+    await checkAvailability(db, { ...newTrip, start: actual + 3599 }),
+  ).toMatchObject({ status: 'UNAVAILABLE' });
+  expect(await checkAvailability(db, newTrip)).toMatchObject({
+    status: 'AVAILABLE_FOR_REQUEST',
+  });
+  await block(fixture.vehicleId, actual + 3600, actual + 7200);
+  const fleet = await getFleetCalendar(db, actual + 1800);
+  const car = fleet.vehicles.find((v) => v.id === fixture.vehicleId)!;
+  expect(car).toMatchObject({
+    currentStatus: 'TURNAROUND',
+    nextAvailable: actual + 7200,
+    last_scheduled_end: scheduled,
+    last_actual_completion: actual,
+  });
+  expect(car.upcoming).toHaveLength(1);
+  expect(fleet.vehicles.find((v) => v.id === second.vehicleId)).toMatchObject({
+    currentStatus: 'AVAILABLE',
+    nextAvailable: actual + 1800,
+  });
+  expect(
+    await db
+      .prepare(
+        'SELECT kind,previous_end,new_end FROM vehicle_reservation_end_history WHERE reservation_id=?',
+      )
+      .bind(rid)
+      .first(),
+  ).toEqual({ kind: 'COMPLETION', previous_end: scheduled, new_end: actual });
+});
+
+it('extends atomically, rejects conflict or stale return, and preserves planned history on completion', async () => {
+  const fixture = await useFixture();
+  const booking = await quotedBooking();
+  const { id: rid } = await confirmBooking(
+    db,
+    { ...fixture, ...booking, repositionMinutes: 0 },
+    operationKey(),
+  );
+  await block(fixture.vehicleId, end + 7200, end + 10800, 'MAINTENANCE');
+  const args = { bookingId: booking.bookingId, ownerId, expectedEnd: end };
+  // Same vehicle: extension plus turnaround overlaps maintenance.
+  await expect(
+    extendBooking(db, { ...args, newEnd: end + 3601 }),
+  ).rejects.toMatchObject({ code: 'RESERVATION_CONFLICT' });
+  await expect(
+    extendBooking(db, { ...args, newEnd: end - 1 }),
+  ).rejects.toMatchObject({ code: 'INVALID_TIME_RANGE' });
+  await extendBooking(db, { ...args, newEnd: end + 3600 });
+  await expect(
+    extendBooking(db, { ...args, newEnd: end + 1800 }),
+  ).rejects.toMatchObject({ code: 'CONCURRENCY_CONFLICT' });
+  await transitionBooking(
+    db,
+    {
+      id: booking.bookingId,
+      expectedVersion: 2,
+      to: 'IN_PROGRESS',
+      actor: activeOwner,
+    },
+    start,
+  );
+  // Late completion would overlap maintenance. Booking must remain in progress.
+  await expect(
+    transitionBooking(
+      db,
+      {
+        id: booking.bookingId,
+        expectedVersion: 3,
+        to: 'COMPLETED',
+        actor: activeOwner,
+      },
+      end + 3601,
+    ),
+  ).rejects.toMatchObject({ code: 'RESERVATION_CONFLICT' });
+  expect(
+    await db
+      .prepare('SELECT status FROM bookings WHERE id=?')
+      .bind(booking.bookingId)
+      .first('status'),
+  ).toBe('IN_PROGRESS');
+  await transitionBooking(
+    db,
+    {
+      id: booking.bookingId,
+      expectedVersion: 3,
+      to: 'COMPLETED',
+      actor: activeOwner,
+    },
+    end + 1800,
+  );
+  expect(
+    await db
+      .prepare(
+        'SELECT original_end,scheduled_end,actual_completion,occupied_end FROM vehicle_schedule WHERE id=?',
+      )
+      .bind(rid)
+      .first(),
+  ).toEqual({
+    original_end: end,
+    scheduled_end: end + 3600,
+    actual_completion: end + 1800,
+    occupied_end: end + 5400,
+  });
+  expect(
+    (
+      await db
+        .prepare(
+          'SELECT kind FROM vehicle_reservation_end_history WHERE reservation_id=? ORDER BY id',
+        )
+        .bind(rid)
+        .all()
+    ).results,
+  ).toEqual([{ kind: 'EXTENSION' }, { kind: 'COMPLETION' }]);
+  await expect(
+    extendBooking(db, {
+      bookingId: booking.bookingId,
+      ownerId,
+      expectedEnd: end + 1800,
+      newEnd: end + 2700,
+    }),
+  ).rejects.toMatchObject({ code: 'CONCURRENCY_CONFLICT' });
+});
+
+it('serializes concurrent extensions and reservations at the database boundary', async () => {
+  const fixture = await useFixture();
+  const booking = await quotedBooking();
+  const { id: rid } = await confirmBooking(
+    db,
+    { ...fixture, ...booking, repositionMinutes: 0 },
+    operationKey(),
+  );
+  const results = await Promise.allSettled([
+    extendBooking(db, {
+      bookingId: booking.bookingId,
+      ownerId,
+      expectedEnd: end,
+      newEnd: end + 3600,
+    }),
+    block(fixture.vehicleId, returns, returns + 1800),
+  ]);
+  expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(
+    results
+      .filter((r) => r.status === 'rejected')
+      .map((r) => (r as PromiseRejectedResult).reason.code),
+  ).toEqual(['RESERVATION_CONFLICT']);
+  const result = await db
+    .prepare('SELECT service_end FROM vehicle_reservations WHERE id=?')
+    .bind(rid)
+    .first<number>('service_end');
+  expect([end, end + 3600]).toContain(result);
+});
+
+it('keeps an overdue trip unavailable after planned occupancy ends, without blocking another vehicle', async () => {
+  const fixture = await useFixture();
+  const second = await useFixture();
+  const oldNow = utcNow() - 3 * 3600;
+  const oldStart = oldNow + 60,
+    oldEnd = oldStart + 3600;
+  const booking = await createBooking(
+    db,
+    {
+      ...draft(),
+      requestedStart: oldStart,
+      requestedEnd: oldEnd,
+      privacyAcknowledgedAt: oldNow,
+    },
+    operationKey(),
+    oldNow,
+  );
+  const q = await createQuotation(
+    db,
+    booking.id,
+    1,
+    utcNow() + 7200,
+    quote,
+    oldNow,
+  );
+  await issueQuotation(db, q);
+  await transitionBooking(
+    db,
+    { id: booking.id, expectedVersion: 0, to: 'QUOTED', actor: activeOwner },
+    oldNow,
+  );
+  await acceptQuotation(
+    db,
+    q,
+    { kind: 'OWNER', ownerId, reason: 'Synthetic agreement' },
+    oldNow,
+  );
+  await confirmBooking(
+    db,
+    {
+      ...fixture,
+      bookingId: booking.id,
+      quotationId: q,
+      expectedVersion: 1,
+      repositionMinutes: 0,
+    },
+    operationKey(),
+    oldNow,
+  );
+  await transitionBooking(
+    db,
+    {
+      id: booking.id,
+      expectedVersion: 2,
+      to: 'IN_PROGRESS',
+      actor: activeOwner,
+    },
+    oldStart,
+  );
+  const later = {
+    vehicleId: fixture.vehicleId,
+    start,
+    serviceEnd: end,
+    passengers: 4,
+    repositionMinutes: 0,
+  };
+  expect(await checkAvailability(db, later)).toMatchObject({
+    status: 'UNAVAILABLE',
+  });
+  expect(
+    await checkAvailability(db, { ...later, vehicleId: second.vehicleId }),
+  ).toMatchObject({ status: 'AVAILABLE_FOR_REQUEST' });
+  await expect(block(fixture.vehicleId, start, end)).rejects.toMatchObject({
+    code: 'RESERVATION_CONFLICT',
+  });
+  expect(
+    (await getFleetCalendar(db)).vehicles.find(
+      (v) => v.id === fixture.vehicleId,
+    ),
+  ).toMatchObject({ currentStatus: 'OVERDUE', nextAvailable: null });
+  expect(await checkFleetAvailability(db, { ...later })).toMatchObject({
+    status: 'AVAILABLE_FOR_REQUEST',
+  });
+  await extendBooking(db, {
+    bookingId: booking.id,
+    ownerId,
+    expectedEnd: oldEnd,
+    newEnd: utcNow() + 3600,
+  });
+  expect(await checkAvailability(db, later)).toMatchObject({
+    status: 'AVAILABLE_FOR_REQUEST',
+  });
+  await transitionBooking(db, {
+    id: booking.id,
+    expectedVersion: 3,
+    to: 'COMPLETED',
+    actor: activeOwner,
+  });
+  expect(
+    (await getFleetCalendar(db)).vehicles.find(
+      (v) => v.id === fixture.vehicleId,
+    ),
+  ).toMatchObject({ currentStatus: 'TURNAROUND' });
+});
+
+it('late completion extends vehicle occupancy when no subsequent booking conflicts', async () => {
+  const fixture = await useFixture();
+  const booking = await quotedBooking();
+  const { id } = await confirmBooking(
+    db,
+    { ...fixture, ...booking, repositionMinutes: 15 },
+    operationKey(),
+  );
+  await transitionBooking(
+    db,
+    {
+      id: booking.bookingId,
+      expectedVersion: 2,
+      to: 'IN_PROGRESS',
+      actor: activeOwner,
+    },
+    start,
+  );
+  await transitionBooking(
+    db,
+    {
+      id: booking.bookingId,
+      expectedVersion: 3,
+      to: 'COMPLETED',
+      actor: activeOwner,
+    },
+    end + 1200,
+  );
+  expect(
+    await db
+      .prepare(
+        'SELECT scheduled_end,actual_completion,occupied_end FROM vehicle_schedule WHERE id=?',
+      )
+      .bind(id)
+      .first(),
+  ).toEqual({
+    scheduled_end: end,
+    actual_completion: end + 1200,
+    occupied_end: end + 1200 + 4500,
+  });
+});
+
+it('does not disclose the fleet calendar to anonymous callers', async () => {
+  const result = await app.request('/api/v1/admin/fleet', undefined, {
+    DB: db,
+  });
+  expect(result.status).toBe(401);
+  expect(await result.text()).not.toContain('Fixture vehicle');
 });

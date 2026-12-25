@@ -1,21 +1,75 @@
 ---
-import Page from '../layouts/Page.astro';
+import LegalDocument from '../components/LegalDocument.astro';
+
+const sections = [
+  { id: 'request', label: 'Requesting a cancellation or change' },
+  { id: 'charges', label: 'Charges and advances' },
+  { id: 'operator', label: 'Changes by Laadli Travels' },
+  { id: 'refund', label: 'Refund process' },
+  { id: 'contact', label: 'Contact and complaints' },
+];
 ---
 
-<Page
-  title="Cancellation policy"
-  description="How to discuss a trip change or cancellation with Laadli Travels."
+<LegalDocument
+  title="Cancellation and refund policy"
+  description="How changes, cancellations and eligible refunds are handled for travel, tour packages and photography bookings."
+  {sections}
 >
-  <div class="prose">
-    <h2>Changing or cancelling a ride</h2>
+  <section id="request">
+    <h2>Requesting a cancellation or change</h2>
     <p>
-      If you arranged a ride directly, use the same channel to let the owner
-      know as soon as possible. Share the details needed to identify the trip.
+      Contact Laadli Travels promptly or use the available private
+      booking-management link to request cancellation or rescheduling. Provide
+      the booking reference, name and relevant travel or service date. A change
+      request is not a confirmed change until the business has reviewed it and
+      communicated the outcome. Rescheduling depends on availability and any
+      revised terms you accept.
     </p>
-    <h2>Charges and refunds</h2>
+  </section>
+  <section id="charges">
+    <h2>Charges and advances</h2>
     <p>
-      Confirm the terms that apply to your trip before reserving. The website
-      does not publish standard charges or process refunds.
+      The business will communicate service-specific cancellation conditions,
+      advance requirements, deadlines and any applicable charges before the
+      booking is confirmed. Cancellation by the customer, a missed pickup or a
+      shortened service may affect any refund according to those disclosed and
+      accepted conditions and applicable law. There is no universal fee schedule
+      established by this policy.
     </p>
-  </div>
-</Page>
+    <p>
+      Any permitted deduction must be explained. Unagreed charges must not be
+      imposed merely because this website refers to possible cancellation costs.
+    </p>
+  </section>
+  <section id="operator">
+    <h2>Changes by Laadli Travels</h2>
+    <p>
+      If the business cannot provide an agreed service, including because of a
+      road closure, unsafe weather, vehicle availability or other material
+      disruption, we will explain the situation and discuss reasonable
+      alternatives, rescheduling or an appropriate refund. You are not required
+      to accept a materially different replacement that you have not agreed to.
+      Applicable consumer protection obligations and refund rights remain in
+      force.
+    </p>
+  </section>
+  <section id="refund">
+    <h2>Refund process</h2>
+    <p>
+      We review the payment record, the service agreed, the reason for
+      cancellation and the disclosed conditions. When a refund is approved, we
+      will communicate the amount, any justified deductions, and the expected
+      method and timing. Accepted refunds will be processed within a reasonable
+      time and any applicable statutory deadline. The website does not contain
+      an online payment or automatic refund processor.
+    </p>
+    <p>
+      Use verified business contact details for payment or refund inquiries. Do
+      not send bank passwords, card credentials, UPI PINs or OTPs. If there is a
+      disagreement, you may raise a complaint or seek any remedies available
+      under Indian law. See the <a href="/terms">terms of service</a> and <a
+        href="/privacy">privacy policy</a
+      >.
+    </p>
+  </section>
+</LegalDocument>

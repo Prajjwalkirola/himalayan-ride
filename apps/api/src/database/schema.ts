@@ -457,6 +457,37 @@ export const vehicleReservations = sqliteTable(
   ],
 );
 
+export const vehicleReservationEndHistory = sqliteTable(
+  'vehicle_reservation_end_history',
+  {
+    id: integer('id').primaryKey(),
+    reservationId: text('reservation_id')
+      .notNull()
+      .references(() => vehicleReservations.id),
+    kind: text('kind', { enum: ['EXTENSION', 'COMPLETION'] }).notNull(),
+    previousEnd: integer('previous_end').notNull(),
+    newEnd: integer('new_end').notNull(),
+    recordedAt: integer('recorded_at').notNull().default(utcNow),
+  },
+  (t) => [
+    index('vehicle_reservation_end_history_lookup').on(
+      t.reservationId,
+      t.kind,
+      t.id,
+    ),
+    check(
+      'vehicle_reservation_end_kind',
+      sql.raw("kind IN ('EXTENSION','COMPLETION')"),
+    ),
+    check(
+      'vehicle_reservation_end_times',
+      sql.raw(
+        "typeof(previous_end)='integer' AND typeof(new_end)='integer' AND previous_end BETWEEN 0 AND 253402300799 AND new_end BETWEEN 0 AND 253402300799 AND new_end<>previous_end",
+      ),
+    ),
+  ],
+);
+
 export const idempotencyKeys = sqliteTable(
   'idempotency_keys',
   {

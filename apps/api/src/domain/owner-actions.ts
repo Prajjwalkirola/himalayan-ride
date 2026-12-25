@@ -1,7 +1,11 @@
 import { recordOfflinePayment } from './offline-payments';
 import { transitionBooking } from './bookings';
 import { createQuotation, issueQuotation, acceptQuotation } from './quotations';
-import { confirmBooking, reserveStandalone } from './reservations';
+import {
+  confirmBooking,
+  reserveStandalone,
+  extendBooking,
+} from './reservations';
 import { DomainError } from './errors';
 export const ownerId = 'himalayan-owner';
 export const vehicleId = 'himalayan-innova';
@@ -11,13 +15,15 @@ export async function ownerAction(
 ) {
   const action = input.action;
   const selectedVehicle =
-    typeof input.vehicleId === 'string' ? input.vehicleId : vehicleId;
+    typeof input.vehicleId === 'string' ? input.vehicleId : null;
+  if ((action === 'confirm' || action === 'block') && !selectedVehicle)
+    throw new DomainError('INVALID_INPUT');
   if (action === 'block') {
     if (!['MAINTENANCE', 'OWNER_BLOCK'].includes(String(input.category)))
       throw new DomainError('INVALID_INPUT');
     return reserveStandalone(db, {
       ownerId,
-      vehicleId: selectedVehicle,
+      vehicleId: selectedVehicle!,
       category: input.category as 'MAINTENANCE' | 'OWNER_BLOCK',
       start: Number(input.start),
       serviceEnd: Number(input.end),
@@ -30,6 +36,20 @@ export async function ownerAction(
     .first<{ id: string; status: string; version: number }>();
   if (!row) throw new DomainError('MISSING_RECORD');
   const actor = { category: 'OWNER' as const, id: ownerId };
+  if (action === 'extend') {
+    if (
+      !['CONFIRMED', 'IN_PROGRESS'].includes(row.status) ||
+      typeof input.expectedEnd !== 'number' ||
+      typeof input.newEnd !== 'number'
+    )
+      throw new DomainError('INVALID_INPUT');
+    return extendBooking(db, {
+      bookingId: id,
+      ownerId,
+      expectedEnd: input.expectedEnd,
+      newEnd: input.newEnd,
+    });
+  }
   if (action === 'payment') {
     if (
       !['QUOTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(row.status)
@@ -105,7 +125,7 @@ export async function ownerAction(
         bookingId: id,
         expectedVersion: row.version,
         quotationId: q.id,
-        vehicleId: selectedVehicle,
+        vehicleId: selectedVehicle!,
         ownerId,
         repositionMinutes: Number(input.repositionMinutes),
       },
@@ -117,13 +137,24 @@ export async function ownerAction(
     ['REJECTED', 'CANCELLED', 'IN_PROGRESS', 'COMPLETED'].includes(
       String(input.to),
     )
-  )
-    return transitionBooking(db, {
-      id,
-      expectedVersion: row.version,
-      to: input.to as 'REJECTED' | 'CANCELLED' | 'IN_PROGRESS' | 'COMPLETED',
-      actor,
-      reason: String(input.reason || 'Owner update'),
-    });
+  ) {
+    try {
+      return await transitionBooking(db, {
+        id,
+        expectedVersion: row.version,
+        to: input.to as 'REJECTED' | 'CANCELLED' | 'IN_PROGRESS' | 'COMPLETED',
+        actor,
+        reason: String(input.reason || 'Owner update'),
+      });
+    } catch (error) {
+      if (
+        input.to === 'COMPLETED' &&
+        error instanceof DomainError &&
+        error.code === 'RESERVATION_CONFLICT'
+      )
+        throw new DomainError('COMPLETION_CONFLICT');
+      throw error;
+    }
+  }
   throw new DomainError('INVALID_INPUT');
 }

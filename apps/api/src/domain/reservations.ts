@@ -2,6 +2,7 @@ import {
   idSchema,
   intervalSchema,
   ownerApprovalSchema,
+  timestampSchema,
 } from '@himalayan/validation/reservation';
 import { planTrip } from './availability';
 import { DomainError, readOrWrite, utcNow } from './errors';
@@ -199,4 +200,51 @@ export async function reserveStandalone(
     ).run(),
   );
   return id;
+}
+
+// An extension is a scheduling operation only. No original booking dates or
+// monetary records are changed. The database rejects overlap within this write.
+export async function extendBooking(
+  db: D1Database,
+  input: {
+    bookingId: string;
+    ownerId: string;
+    expectedEnd: number;
+    newEnd: number;
+  },
+  now = utcNow(),
+) {
+  validOwner(input.ownerId);
+  if (
+    !idSchema.safeParse(input.bookingId).success ||
+    !timestampSchema.safeParse(input.expectedEnd).success ||
+    !timestampSchema.safeParse(input.newEnd).success ||
+    input.newEnd <= Math.max(input.expectedEnd, now)
+  ) {
+    throw new DomainError('INVALID_TIME_RANGE');
+  }
+  return readOrWrite(async () => {
+    const updated = await db
+      .prepare(
+        `
+      UPDATE vehicle_reservations
+      SET service_end=?, occupied_end=?+60*(turnaround_minutes+reposition_minutes)
+      WHERE booking_id=? AND service_end=? AND status='ACTIVE'
+        AND EXISTS (SELECT 1 FROM bookings b WHERE b.id=booking_id
+          AND b.status IN ('CONFIRMED','IN_PROGRESS'))
+        AND EXISTS (SELECT 1 FROM owner_accounts WHERE id=? AND status='ACTIVE')
+      RETURNING id
+    `,
+      )
+      .bind(
+        input.newEnd,
+        input.newEnd,
+        input.bookingId,
+        input.expectedEnd,
+        input.ownerId,
+      )
+      .first<{ id: string }>();
+    if (!updated) throw new DomainError('CONCURRENCY_CONFLICT');
+    return updated.id;
+  });
 }

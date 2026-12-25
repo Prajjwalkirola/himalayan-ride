@@ -1,4 +1,5 @@
 import { PromotionManager } from './PromotionManager';
+import { FleetCalendar } from './FleetCalendar';
 import { OwnerBookingAdditions } from './OwnerBookingAdditions';
 import { PortfolioManager } from './PortfolioManager';
 import { AdminModules } from './BusinessModules';
@@ -262,7 +263,16 @@ export function OwnerInbox() {
                       ['Email', r.customer_email],
                       ['Passengers', r.passengers],
                       ['Pickup (IST)', date(r.requested_start)],
-                      ['Return (IST)', date(r.requested_end)],
+                      ['Original return (IST)', date(r.requested_end)],
+                      ['Scheduled return (IST)', date(r.scheduled_end)],
+                      ['Actual completion (IST)', date(r.actual_completion)],
+                      [
+                        'Assigned vehicle',
+                        r.vehicle_name
+                          ? val(r.vehicle_name) + ' · ' + val(r.vehicle_id)
+                          : '—',
+                      ],
+                      ['Vehicle occupancy ends (IST)', date(r.available_after)],
                       ['Package', r.package_title],
                       ['Listed package fare', money(r.package_price_inr)],
                       [
@@ -355,7 +365,7 @@ export function OwnerInbox() {
                             .filter((v) => v.status === 'ACTIVE')
                             .map((v) => (
                               <option key={val(v.id)} value={val(v.id)}>
-                                {val(v.display_name)}
+                                {val(v.display_name)} · {val(v.id)}
                               </option>
                             ))}
                         </select>
@@ -379,6 +389,58 @@ export function OwnerInbox() {
                       </button>
                     </form>
                   )}
+                  {['CONFIRMED', 'IN_PROGRESS'].includes(val(r.status)) &&
+                    r.scheduled_end != null && (
+                      <form
+                        className="owner-grid owner-action"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          const newEnd =
+                            Date.parse(String(f.get('newEnd')) + ':00+05:30') /
+                            1000;
+                          if (
+                            !Number.isFinite(newEnd) ||
+                            newEnd <=
+                              Math.max(
+                                Number(r.scheduled_end),
+                                Date.now() / 1000,
+                              )
+                          ) {
+                            setMessage(
+                              'Select a revised return after both the scheduled return and the current time.',
+                            );
+                            return;
+                          }
+                          if (
+                            window.confirm(
+                              'Extend this vehicle reservation? The original dates, fare and payments will remain unchanged.',
+                            )
+                          )
+                            void action({
+                              action: 'extend',
+                              id: r.id,
+                              expectedEnd: Number(r.scheduled_end),
+                              newEnd,
+                            });
+                        }}
+                      >
+                        <label>
+                          New return date and time (IST)
+                          <input name="newEnd" type="datetime-local" required />
+                        </label>
+                        <button
+                          className="button button-outline"
+                          disabled={busy}
+                        >
+                          Extend reservation
+                        </button>
+                        <small>
+                          Additional duration is reserved only if no vehicle
+                          conflict exists. Agree on any fare changes separately.
+                        </small>
+                      </form>
+                    )}
                   {['QUOTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(
                     val(r.status),
                   ) && (
@@ -435,7 +497,13 @@ export function OwnerInbox() {
                         className="button button-outline"
                         disabled={busy}
                         onClick={() => {
-                          if (window.confirm(`Change status to ${to}?`))
+                          if (
+                            window.confirm(
+                              to === 'COMPLETED'
+                                ? 'Record actual completion now and release the remaining vehicle slot after its turnaround and repositioning buffer?'
+                                : `Change status to ${to}?`,
+                            )
+                          )
                             void action({ action: 'transition', id: r.id, to });
                         }}
                       >
@@ -497,7 +565,7 @@ export function OwnerInbox() {
                       .filter((v) => v.status === 'ACTIVE')
                       .map((v) => (
                         <option key={val(v.id)} value={val(v.id)}>
-                          {val(v.display_name)}
+                          {val(v.display_name)} · {val(v.id)}
                         </option>
                       ))}
                   </select>
@@ -513,22 +581,7 @@ export function OwnerInbox() {
                   Block vehicle
                 </button>
               </form>
-              {overview.reservations.map((r) => (
-                <div className="owner-card" key={val(r.id)}>
-                  <strong>
-                    {val(r.category)} · {val(r.public_reference)}
-                  </strong>
-                  <p>
-                    {date(r.occupied_start)} – {date(r.occupied_end)}
-                  </p>
-                  <small>
-                    Includes applicable turnaround and repositioning.
-                  </small>
-                </div>
-              ))}
-              {!overview.reservations.length && (
-                <p>No active occupancy records.</p>
-              )}
+              <FleetCalendar refreshSignal={overview} />
             </>
           )}
           {[

@@ -1,12 +1,19 @@
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { canonicalOrigin, localApiOrigin } from './config/origins.ts';
 
-if (existsSync('.env')) process.loadEnvFile('.env');
+const localEnv = existsSync('.env')
+  ? parseEnv(readFileSync('.env', 'utf8'))
+  : {};
 
-const { PUBLIC_SITE_URL, API_LOCAL_ORIGIN } = process.env;
+const PUBLIC_SITE_URL =
+  process.env.PUBLIC_SITE_URL ?? localEnv.PUBLIC_SITE_URL;
+
+const API_LOCAL_ORIGIN =
+  process.env.API_LOCAL_ORIGIN ?? localEnv.API_LOCAL_ORIGIN;
 
 const proxy = {
   '^/api(?:/|\\?|$)': {

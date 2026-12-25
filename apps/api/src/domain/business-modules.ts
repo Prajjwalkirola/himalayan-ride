@@ -686,7 +686,9 @@ export async function adminModule(db: D1Database, x: Record<string, unknown>) {
 
               AND status = 'ACTIVE'
 
-              AND occupied_end > unixepoch()
+              AND (occupied_end > unixepoch() OR EXISTS (
+                SELECT 1 FROM bookings b WHERE b.id=vehicle_reservations.booking_id AND b.status='IN_PROGRESS'
+              ))
           )
 
         RETURNING id

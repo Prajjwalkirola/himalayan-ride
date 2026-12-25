@@ -8,7 +8,11 @@ import {
   publicModule,
 } from './domain/business-modules';
 import { login, session, cookie } from './domain/admin-auth';
-import { checkAvailability } from './domain/availability';
+import {
+  checkAvailability,
+  checkFleetAvailability,
+} from './domain/availability';
+import { getFleetCalendar } from './domain/fleet-calendar';
 import { customerRequest } from './domain/customer';
 import {
   ownerBookingAdditions,
@@ -103,7 +107,7 @@ app.post('/api/v1/admin/logout', async (c) => {
 });
 app.get('/api/v1/admin/bookings', async (c) => {
   const rows = await c.env.DB.prepare(
-    'SELECT id,public_reference,status,customer_name,customer_phone,customer_email,pickup,destination,requested_start,requested_end,passengers,special_requirements,(SELECT title FROM package_booking_details WHERE booking_id=bookings.id) AS package_title,(SELECT listed_price_paise/100.0 FROM package_booking_details WHERE booking_id=bookings.id) AS package_price_inr,(SELECT customized FROM package_booking_details WHERE booking_id=bookings.id) AS package_customized,(SELECT itinerary FROM package_booking_details WHERE booking_id=bookings.id) AS package_itinerary,(SELECT total_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS latest_quote_inr,(SELECT advance_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS advance_inr,(SELECT status FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_status FROM bookings ORDER BY created_at DESC LIMIT 100',
+    "SELECT id,public_reference,status,customer_name,customer_phone,customer_email,pickup,destination,requested_start,requested_end,(SELECT scheduled_end FROM vehicle_schedule WHERE booking_id=bookings.id) AS scheduled_end,(SELECT actual_completion FROM vehicle_schedule WHERE booking_id=bookings.id) AS actual_completion,(SELECT occupied_end FROM vehicle_schedule WHERE booking_id=bookings.id AND reservation_status='ACTIVE') AS available_after,(SELECT display_name FROM vehicles WHERE id=bookings.vehicle_id) AS vehicle_name,vehicle_id,passengers,special_requirements,(SELECT title FROM package_booking_details WHERE booking_id=bookings.id) AS package_title,(SELECT listed_price_paise/100.0 FROM package_booking_details WHERE booking_id=bookings.id) AS package_price_inr,(SELECT customized FROM package_booking_details WHERE booking_id=bookings.id) AS package_customized,(SELECT itinerary FROM package_booking_details WHERE booking_id=bookings.id) AS package_itinerary,(SELECT total_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS latest_quote_inr,(SELECT advance_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS advance_inr,(SELECT status FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_status FROM bookings ORDER BY created_at DESC LIMIT 100",
   ).all();
   return c.json({ bookings: rows.results });
 });
@@ -146,6 +150,10 @@ app.post('/api/v1/admin/promotions', async (c) => {
     return c.json({ error: 'Check your image, link and text.' }, 400);
   return c.json({ ok: true });
 });
+
+app.get('/api/v1/admin/fleet', async (c) =>
+  c.json(await getFleetCalendar(c.env.DB)),
+);
 
 app.get('/api/v1/admin/overview', async (c) => {
   const db = c.env.DB;
@@ -315,14 +323,16 @@ app.post('/api/v1/bookings', async (c) => {
 
 app.post('/api/v1/availability/check', async (c) => {
   const x = await c.req.json();
-  const result = await checkAvailability(c.env.DB, {
-    vehicleId:
-      typeof x.vehicleId === 'string' ? x.vehicleId : 'himalayan-innova',
+  const trip = {
     start: x.start,
     serviceEnd: x.end,
     passengers: x.passengers,
     repositionMinutes: 0,
-  });
+  };
+  const result =
+    typeof x.vehicleId === 'string'
+      ? await checkAvailability(c.env.DB, { ...trip, vehicleId: x.vehicleId })
+      : await checkFleetAvailability(c.env.DB, trip);
   return c.json({ status: result.status });
 });
 for (const path of ['/inquiries']) {
