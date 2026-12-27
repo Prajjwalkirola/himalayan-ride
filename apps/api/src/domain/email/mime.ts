@@ -64,7 +64,7 @@ function encodeBody(value: string): string {
 export function buildMimeMessage(email: MimeEmail): string {
   const from = validateAddress(email.fromEmail);
   const to = validateAddress(email.to);
-  const replyTo = validateAddress(email.replyTo);
+  const replyTo = email.replyTo ? validateAddress(email.replyTo) : null;
 
   const senderName = encodeHeader(email.fromName);
   const subject = encodeHeader(email.subject);
@@ -90,7 +90,7 @@ export function buildMimeMessage(email: MimeEmail): string {
   const message = [
     `From: ${senderName} <${from}>`,
     `To: ${to}`,
-    `Reply-To: ${replyTo}`,
+    ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
     `Subject: ${subject}`,
     `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',

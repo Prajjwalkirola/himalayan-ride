@@ -1,5 +1,10 @@
 const errors = {
   INVALID_CONFIGURATION: 'Business or vehicle configuration is incomplete.',
+  DRIVER_CONFLICT:
+    'The driver is reserved, on a trip or blocked during this interval.',
+  DRIVER_UNAVAILABLE: 'Select an active driver.',
+  REGISTRATION_REQUIRED:
+    'Record the vehicle registration number in Vehicles first.',
   INVALID_INPUT: 'The supplied details are invalid.',
   INVALID_OWNER: 'An active owner is required.',
   CAPACITY_UNCONFIRMED: 'Passenger capacity has not been verified.',
@@ -9,7 +14,8 @@ const errors = {
   REPOSITIONING_REQUIRED: 'Repositioning time must be confirmed.',
   RESERVATION_CONFLICT:
     'The vehicle is already occupied during the requested interval.',
-  COMPLETION_CONFLICT: 'The actual completion and buffer overlap another vehicle reservation. Resolve that booking or block before recording completion.',
+  COMPLETION_CONFLICT:
+    'The actual completion and buffer overlap another vehicle reservation. Resolve that booking or block before recording completion.',
   INVALID_RESERVATION: 'The reservation cannot be applied.',
   CONFIRMATION_REQUIRES_RESERVATION:
     'Confirmation requires an active reservation.',

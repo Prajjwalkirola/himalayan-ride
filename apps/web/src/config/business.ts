@@ -1,5 +1,5 @@
 const indianNumber = /^\+91[6-9]\d{9}$/;
-const phone = '+919997713409';
+const phone = import.meta.env.PUBLIC_BUSINESS_PHONE?.trim();
 const whatsapp = import.meta.env.PUBLIC_BUSINESS_WHATSAPP?.trim();
 const email = import.meta.env.PUBLIC_BUSINESS_EMAIL?.trim();
 
@@ -10,7 +10,9 @@ export const business = {
   phone: phone && indianNumber.test(phone) ? phone : null,
   whatsapp: whatsapp && indianNumber.test(whatsapp) ? whatsapp : null,
   email:
-    email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email) ? email : null,
+    email && /^[^\s@?&#<>,;]+@[^\s@?&#<>,;]+\.[^\s@?&#<>,;]+$/.test(email)
+      ? email
+      : null,
 } as const;
 
 export const whatsappMessage =
@@ -210,7 +212,7 @@ export const faq = [
   ],
   [
     'How many passengers can travel?',
-    'Our Toyota Innova Crysta accommodates up to 6 passengers, excluding the driver. Please confirm luggage requirements with the owner.',
+    'Confirm the verified passenger capacity (excluding the driver) and luggage requirements for your selected vehicle with the owner.',
   ],
   [
     'Are outstation trips available?',

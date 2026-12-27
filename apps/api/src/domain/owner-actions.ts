@@ -7,6 +7,7 @@ import {
   extendBooking,
 } from './reservations';
 import { DomainError } from './errors';
+import { driverAssignment, updateDriverDetails } from './driver-details';
 export const ownerId = 'himalayan-owner';
 export const vehicleId = 'himalayan-innova';
 export async function ownerAction(
@@ -36,6 +37,11 @@ export async function ownerAction(
     .first<{ id: string; status: string; version: number }>();
   if (!row) throw new DomainError('MISSING_RECORD');
   const actor = { category: 'OWNER' as const, id: ownerId };
+  if (action === 'assign-driver') {
+    if (!['CONFIRMED', 'IN_PROGRESS'].includes(row.status))
+      throw new DomainError('INVALID_BOOKING_TRANSITION');
+    return updateDriverDetails(db, id, input.driverId);
+  }
   if (action === 'extend') {
     if (
       !['CONFIRMED', 'IN_PROGRESS'].includes(row.status) ||
@@ -105,20 +111,29 @@ export async function ownerAction(
     return quote;
   }
   if (action === 'confirm') {
+    const driver = await driverAssignment(db, input.driverId, selectedVehicle!);
     const q = await db
       .prepare(
-        'SELECT id,status FROM quotations WHERE booking_id=? ORDER BY revision DESC LIMIT 1',
+        'SELECT id,status,expires_at FROM quotations WHERE booking_id=? ORDER BY revision DESC LIMIT 1',
       )
       .bind(id)
-      .first<{ id: string; status: string }>();
-    if (!q || row.status !== 'QUOTED' || input.accepted !== true)
+      .first<{ id: string; status: string; expires_at: number }>();
+    if (
+      !q ||
+      row.status !== 'QUOTED' ||
+      q.expires_at <= Math.floor(Date.now() / 1000) ||
+      (input.quoteId !== undefined && input.quoteId !== q.id) ||
+      !['ISSUED', 'ACCEPTED'].includes(q.status)
+    )
       throw new DomainError('INVALID_QUOTATION');
-    if (q.status === 'ISSUED')
+    if (q.status === 'ISSUED') {
+      if (input.accepted !== true) throw new DomainError('INVALID_QUOTATION');
       await acceptQuotation(db, q.id, {
         kind: 'OWNER',
         ownerId,
         reason: 'Customer accepted offline; owner recorded acceptance.',
       });
+    }
     return confirmBooking(
       db,
       {
@@ -128,6 +143,7 @@ export async function ownerAction(
         vehicleId: selectedVehicle!,
         ownerId,
         repositionMinutes: Number(input.repositionMinutes),
+        driver,
       },
       crypto.randomUUID(),
     );

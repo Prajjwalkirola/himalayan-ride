@@ -12,6 +12,10 @@ type Data = AdditionData & {
     scheduled_end?: number;
     actual_completion?: number | null;
     passengers: number;
+    vehicle_name?: string | null;
+    registration_number?: string | null;
+    driver_name?: string | null;
+    driver_phone?: string | null;
   };
   quote: null | {
     id: string;
@@ -153,6 +157,50 @@ export function CustomerTracking() {
               </p>
             )}
             <p>{data.booking.passengers} passengers</p>
+            {data.booking.vehicle_name &&
+              ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(
+                data.booking.status,
+              ) && (
+                <div className="owner-card driver-details-panel">
+                  <h3>Your vehicle and driver</h3>
+                  <p>
+                    <strong>Vehicle:</strong> {data.booking.vehicle_name}
+                  </p>
+                  {data.booking.registration_number && (
+                    <p>
+                      <strong>Registration number:</strong>{' '}
+                      {data.booking.registration_number}
+                    </p>
+                  )}
+                  {data.booking.status !== 'COMPLETED' &&
+                    (data.booking.driver_name && data.booking.driver_phone ? (
+                      <>
+                        <p>
+                          <strong>Driver:</strong> {data.booking.driver_name}
+                        </p>
+                        <p>
+                          <strong>Driver phone:</strong>{' '}
+                          {data.booking.driver_phone}
+                        </p>
+                        {/^\+[1-9]\d{7,14}$/.test(
+                          data.booking.driver_phone,
+                        ) && (
+                          <a
+                            className="button button-outline"
+                            href={'tel:' + data.booking.driver_phone}
+                          >
+                            Call your driver
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <small>
+                        Driver contact will be shared when assigned by Laadli
+                        Travels.
+                      </small>
+                    ))}
+                </div>
+              )}
             <button
               className="button button-outline"
               disabled={busy}

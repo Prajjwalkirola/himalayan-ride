@@ -15,6 +15,8 @@ import {
 import { createBooking } from './bookings';
 import { getPolicy } from './availability';
 import type { MailBindings } from './notifications';
+import { mailConfigured } from './email/transport';
+import { validEmail } from './email/utils';
 
 export type BookingBindings = MailBindings & {
   TURNSTILE_SECRET_KEY?: string;
@@ -39,15 +41,13 @@ export async function bookingReady(env: BookingBindings): Promise<boolean> {
   if (
     !env.TURNSTILE_SECRET_KEY ||
     !env.TURNSTILE_HOSTNAME ||
-    !env.GMAIL_CLIENT_ID ||
-    !env.GMAIL_CLIENT_SECRET ||
-    !env.GMAIL_REFRESH_TOKEN ||
+    !mailConfigured(env) ||
     !env.OWNER_NOTIFICATION_EMAIL
   ) {
     return false;
   }
 
-  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env.OWNER_NOTIFICATION_EMAIL)) {
+  if (!validEmail(env.OWNER_NOTIFICATION_EMAIL)) {
     return false;
   }
 

@@ -10,17 +10,27 @@ interface Props {
   description: string;
   privatePage?: boolean;
   home?: boolean;
+  image?: string;
 }
-const { title, description, privatePage = false, home = false } = Astro.props;
+
+const {
+  title,
+  description,
+  privatePage = false,
+  home = false,
+  image = '/images/ride-lakeside.webp',
+} = Astro.props;
+
 const canonical =
   Astro.site && !privatePage
     ? new URL(publicPath(Astro.url.pathname), Astro.site)
     : undefined;
+
 const businessData =
   home && canonical
     ? {
         '@context': 'https://schema.org',
-        '@type': 'LocalBusiness',
+        '@type': 'TravelAgency',
         name: business.name,
         logo: new URL('/images/logo.webp', canonical).href,
         url: canonical.href,
@@ -34,36 +44,68 @@ const businessData =
         ...(business.phone ? { telephone: business.phone } : {}),
       }
     : null;
+
+const websiteData =
+  home && canonical
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: business.name,
+        url: canonical.href,
+        inLanguage: 'en-IN',
+      }
+    : null;
 ---
 
 <!doctype html>
 <html lang="en-IN">
   <head>
-    <meta name="google-site-verification" content="TbzANyKDuVWJjX4j_1lo9dmard2qOAdXtTiMh9SasgU" />
-    <link rel="icon" type="image/webp" href="/images/logo.webp" />
     <meta charset="utf-8" />
+    <meta
+      name="google-site-verification"
+      content="TbzANyKDuVWJjX4j_1lo9dmard2qOAdXtTiMh9SasgU"
+    />
+
+    <link rel="icon" type="image/webp" href="/images/logo.webp" />
+
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#102C43" />
+
     <title>{title} | Laadli Travels</title>
     <meta name="description" content={description} />
+
     {
       (privatePage || !canonical) && (
         <meta name="robots" content="noindex,nofollow" />
       )
     }
+
     {canonical && <link rel="canonical" href={canonical.href} />}
+
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Laadli Travels" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:title" content={`${title} | Laadli Travels`} />
     <meta property="og:description" content={description} />
+
     {canonical && <meta property="og:url" content={canonical.href} />}
+
     {
       canonical && (
-        <meta
-          property="og:image"
-          content={new URL('/images/ride-lakeside.webp', canonical).href}
-        />
+        <meta property="og:image" content={new URL(image, canonical).href} />
       )
     }
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={`${title} | Laadli Travels`} />
+    <meta name="twitter:description" content={description} />
+
+    {
+      canonical && (
+        <meta name="twitter:image" content={new URL(image, canonical).href} />
+      )
+    }
+
     {
       businessData && (
         <script
@@ -72,7 +114,17 @@ const businessData =
         />
       )
     }
+
+    {
+      websiteData && (
+        <script
+          type="application/ld+json"
+          set:html={JSON.stringify(websiteData).replaceAll('<', '\\u003c')}
+        />
+      )
+    }
   </head>
+
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <Header />

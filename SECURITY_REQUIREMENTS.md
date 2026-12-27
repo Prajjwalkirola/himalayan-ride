@@ -33,3 +33,11 @@ Both the Pages gateway and Worker deny owner routes. The health endpoint checks 
 ## Booking additions
 
 Use the verified tracking credential and recheck its stored digest, expiry, booking status and pickup time in the atomic D1 insert. Enforce same-origin JSON requests, 500-character details and a ten-request maximum per booking. Request IDs are booking-scoped idempotency keys; mismatched payloads cannot reuse them. Only authenticated owner sessions can review, and only pending additions may receive a review response. Additions cascade on booking deletion and are not shown to owners after the existing booking retention cutoff. The tracking endpoint continues to enforce credential expiry and retention. No booking or payment mutation occurs automatically. Do not log request details, tracking credentials or owner responses.
+
+## Apps Script mail transport
+
+The relay accepts signed server-to-server requests only. Validate a pinned HTTPS deployment URL, timestamp, HMAC, message bounds and one recipient. Do not forward the POST on redirects; fetch only the documented Google ContentService response URL with GET. Store the shared secret in Worker secrets and Script Properties, never in frontend assets or Git. Use an independent relay/secret for each environment. The owner grants only the MailApp send permission and remains responsible for applicable Google policies and quotas. Persist opaque delivery IDs before sending, suppress replays with a script lock, and retain outcomes for approximately 30 days. Ambiguous delivery outcomes require operator review; they are not proof an email was delivered. Do not automatically fall back to another provider or reset old outboxes. All mail tests use synthetic fixtures.
+
+## Owner booking email navigation
+
+The booking notification uses the already configured customer site origin and links to the fixed /admin path, without query or fragment credentials, customer data or booking identifiers. It never grants access or signs the owner in. Keep the existing server-side owner session, authorization, and CSRF controls unchanged. Escape notification content in the HTML alternative; omit the button if the site configuration is absent or invalid.

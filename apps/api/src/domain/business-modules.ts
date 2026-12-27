@@ -1,3 +1,4 @@
+import { parseRegistration, saveDriver, blockDriver } from './driver-details';
 import { verifyPublicTurnstile } from './turnstile';
 import type { BookingBindings } from './public-booking';
 
@@ -628,6 +629,35 @@ export async function adminModule(db: D1Database, x: Record<string, unknown>) {
   // 6. VEHICLE MANAGEMENT
   // ====================================================
 
+  if (x.action === 'driver') return saveDriver(db, x);
+  if (x.action === 'driver-block') return blockDriver(db, x);
+  if (x.action === 'driver-unblock') {
+    await db.prepare('DELETE FROM driver_blocks WHERE id=?').bind(id).run();
+    return;
+  }
+  if (x.action === 'vehicle-identity') {
+    const registration = parseRegistration(x.registrationNumber);
+    const preferred =
+      typeof x.preferredDriverId === 'string' && x.preferredDriverId
+        ? x.preferredDriverId
+        : null;
+    if (
+      preferred &&
+      !(await db
+        .prepare('SELECT id FROM drivers WHERE id=? AND active=1')
+        .bind(preferred)
+        .first())
+    )
+      throw Error('Invalid preferred driver');
+    const result = await db
+      .prepare(
+        'UPDATE vehicles SET registration_number=?,preferred_driver_id=?,updated_at=unixepoch() WHERE id=? RETURNING id',
+      )
+      .bind(registration, preferred, id)
+      .first();
+    if (!result) throw Error('Vehicle not found');
+    return;
+  }
   if (x.action === 'vehicle') {
     const capacity = num(x.capacity, 1, 99);
 
@@ -711,6 +741,19 @@ export async function adminModule(db: D1Database, x: Record<string, unknown>) {
         throw Error('Active reservations prevent editing');
       }
     } else {
+      const registration = parseRegistration(x.registrationNumber);
+      const preferred =
+        typeof x.preferredDriverId === 'string' && x.preferredDriverId
+          ? x.preferredDriverId
+          : null;
+      if (
+        preferred &&
+        !(await db
+          .prepare('SELECT id FROM drivers WHERE id=? AND active=1')
+          .bind(preferred)
+          .first())
+      )
+        throw Error('Invalid preferred driver');
       // Create a new vehicle.
 
       await db
@@ -725,13 +768,13 @@ export async function adminModule(db: D1Database, x: Record<string, unknown>) {
           passenger_capacity,
           capacity_status,
           status,
-          turnaround_minutes
+          turnaround_minutes,registration_number,preferred_driver_id
         )
 
         VALUES (
           ?, ?, ?, ?, ?, ?,
           'VERIFIED',
-          ?, ?
+          ?, ?, ?, ?
         )
       `,
         )
@@ -744,6 +787,8 @@ export async function adminModule(db: D1Database, x: Record<string, unknown>) {
           capacity,
           status,
           num(x.turnaround, 0, 10080),
+          registration,
+          preferred,
         )
         .run();
     }

@@ -3,6 +3,7 @@ export type EmailEvent =
   | 'QUOTATION_ISSUED'
   | 'QUOTATION_ACCEPTED'
   | 'BOOKING_CONFIRMED'
+  | 'DRIVER_DETAILS_UPDATED'
   | 'PAYMENT_RECEIVED'
   | 'BOOKING_CANCELLED'
   | 'TRACKING_RECOVERY'
@@ -30,6 +31,9 @@ export interface EmailBooking {
   status: string;
 
   vehicle?: string;
+  registrationNumber?: string;
+  driverName?: string;
+  driverPhone?: string;
   pickup?: string;
   destination?: string;
 

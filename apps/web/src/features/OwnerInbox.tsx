@@ -1,5 +1,8 @@
 import { PromotionManager } from './PromotionManager';
 import { FleetCalendar } from './FleetCalendar';
+import { ReplaceDriver } from './DriverPicker';
+import { DriverCalendar } from './DriverCalendar';
+import { VehicleAssignment } from './VehicleAssignment';
 import { OwnerBookingAdditions } from './OwnerBookingAdditions';
 import { PortfolioManager } from './PortfolioManager';
 import { AdminModules } from './BusinessModules';
@@ -34,6 +37,22 @@ const money = (v: unknown) =>
       }).format(Number(v));
 const val = (v: unknown) => String(v ?? '—');
 const paise = (f: FormData, k: string) => Math.round(Number(f.get(k)) * 100);
+const quoteExpired = (r: Row) =>
+  r.quote_expires_at != null && Number(r.quote_expires_at) <= Date.now() / 1000;
+const readyToConfirm = (r: Row) =>
+  r.status === 'QUOTED' && r.quote_status === 'ACCEPTED' && !quoteExpired(r);
+function quoteResponse(r: Row) {
+  if (r.quote_status === 'DECLINED') return 'Declined by customer';
+  if (r.quote_status === 'ACCEPTED')
+    return `${r.quote_acceptance_kind === 'CUSTOMER' ? 'Accepted online' : 'Offline acceptance recorded'}${r.quote_accepted_at ? ' · ' + date(r.quote_accepted_at) + ' IST' : ''}${quoteExpired(r) ? ' · Expired' : ''}`;
+  if (
+    r.quote_status === 'EXPIRED' ||
+    (r.quote_status === 'ISSUED' && quoteExpired(r))
+  )
+    return 'Expired — issue a fresh quotation';
+  if (r.quote_status === 'ISSUED') return 'Awaiting customer response';
+  return val(r.quote_status);
+}
 export function OwnerInbox() {
   const [username, setUsername] = useState(''),
     [password, setPassword] = useState(''),
@@ -44,7 +63,8 @@ export function OwnerInbox() {
     [signed, setSigned] = useState(false),
     [tab, setTab] = useState('Bookings'),
     [filter, setFilter] = useState('ALL'),
-    [search, setSearch] = useState('');
+    [search, setSearch] = useState(''),
+    [refreshError, setRefreshError] = useState(false);
   async function request(path: string, input?: Row) {
     const r = await fetch('/api/v1/admin/' + path, {
       cache: 'no-store',
@@ -108,9 +128,59 @@ export function OwnerInbox() {
   useEffect(() => {
     void load().catch(() => {});
   }, []);
+  // Refresh only the booking rows, rather than remounting the admin forms or
+  // resetting an owner's selected vehicle while waiting for customer response.
+  useEffect(() => {
+    if (!signed || busy || tab !== 'Bookings') return;
+    let stopped = false;
+    let controller: AbortController | undefined;
+    async function refresh() {
+      if (document.hidden) return;
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      try {
+        const response = await fetch('/api/v1/admin/bookings', {
+          cache: 'no-store',
+          signal,
+        });
+        if (stopped || signal.aborted) return;
+        if (response.status === 401) {
+          setSigned(false);
+          setRows([]);
+          setOverview(empty());
+          setMessage('Session expired. Sign in again.');
+          return;
+        }
+        if (!response.ok) throw Error('Refresh failed');
+        const data = (await response.json()) as { bookings: Row[] };
+        if (!Array.isArray(data.bookings)) throw Error('Refresh failed');
+        if (!stopped && !signal.aborted) {
+          setRows(data.bookings);
+          setRefreshError(false);
+        }
+      } catch {
+        if (!stopped && !signal.aborted) setRefreshError(true);
+      }
+    }
+    const timer = window.setInterval(() => void refresh(), 20000);
+    const visible = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      stopped = true;
+      controller?.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [signed, busy, tab]);
   const shown = rows.filter(
     (r) =>
-      (filter === 'ALL' || r.status === filter) &&
+      (filter === 'ALL' ||
+        (filter === 'ACCEPTED_QUOTES'
+          ? readyToConfirm(r)
+          : r.status === filter)) &&
       [r.public_reference, r.customer_name, r.pickup, r.destination].some((v) =>
         val(v).toLowerCase().includes(search.toLowerCase()),
       ),
@@ -185,6 +255,29 @@ export function OwnerInbox() {
           <small>
             Counts reflect the latest {rows.length} requests loaded.
           </small>
+          <div className="quote-response-summary" aria-live="polite">
+            <strong>
+              {rows.filter(readyToConfirm).length} accepted quotation(s) ready
+              for confirmation
+            </strong>
+            {tab === 'Bookings' && (
+              <small>
+                {refreshError
+                  ? 'Automatic refresh failed. Use Refresh to check the latest responses.'
+                  : 'Booking responses refresh every 20 seconds while this tab is visible.'}
+              </small>
+            )}
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => {
+                setFilter('ACCEPTED_QUOTES');
+                setTab('Bookings');
+              }}
+            >
+              View accepted quotations
+            </button>
+          </div>
           <nav aria-label="Workspace modules">
             {[
               'Bookings',
@@ -192,6 +285,7 @@ export function OwnerInbox() {
               'Promotions',
               'Calendar',
               'Vehicles',
+              'Drivers',
               'Payments',
               'Notifications',
               'Packages',
@@ -241,6 +335,9 @@ export function OwnerInbox() {
                     ].map((s) => (
                       <option key={s}>{s}</option>
                     ))}
+                    <option value="ACCEPTED_QUOTES">
+                      Accepted quotations awaiting confirmation
+                    </option>
                   </select>
                 </label>
               </div>
@@ -272,6 +369,9 @@ export function OwnerInbox() {
                           ? val(r.vehicle_name) + ' · ' + val(r.vehicle_id)
                           : '—',
                       ],
+                      ['Registration number', r.registration_number],
+                      ['Assigned driver', r.driver_name],
+                      ['Driver contact', r.driver_phone],
                       ['Vehicle occupancy ends (IST)', date(r.available_after)],
                       ['Package', r.package_title],
                       ['Listed package fare', money(r.package_price_inr)],
@@ -287,7 +387,7 @@ export function OwnerInbox() {
                       ['Requirements', r.special_requirements],
                       ['Latest fare', money(r.latest_quote_inr)],
                       ['Requested advance', money(r.advance_inr)],
-                      ['Quotation response', r.quote_status],
+                      ['Quotation response', quoteResponse(r)],
                     ].map(([k, v]) => (
                       <div key={val(k)}>
                         <small>{val(k)}</small>
@@ -295,6 +395,21 @@ export function OwnerInbox() {
                       </div>
                     ))}
                   </div>
+                  {r.status === 'QUOTED' && (
+                    <div
+                      role="status"
+                      className={`quote-response-banner ${readyToConfirm(r) ? 'quote-response-accepted' : r.quote_status === 'DECLINED' || quoteExpired(r) ? 'quote-response-declined' : 'quote-response-waiting'}`}
+                    >
+                      <strong>{quoteResponse(r)}</strong>
+                      <small>
+                        {readyToConfirm(r)
+                          ? 'Choose an available vehicle and confirm the reservation.'
+                          : r.quote_status === 'DECLINED' || quoteExpired(r)
+                            ? 'Issue a new quotation if you wish to continue.'
+                            : 'Wait for online acceptance, or record actual offline acceptance when confirming.'}
+                      </small>
+                    </div>
+                  )}
                   {['PENDING', 'QUOTED'].includes(val(r.status)) && (
                     <form
                       className="owner-grid owner-action"
@@ -343,52 +458,51 @@ export function OwnerInbox() {
                       </small>
                     </form>
                   )}
-                  {r.status === 'QUOTED' && (
-                    <form
-                      className="owner-grid owner-action"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        void action({
-                          action: 'confirm',
-                          id: r.id,
-                          accepted: f.has('accepted'),
-                          vehicleId: f.get('vehicleId'),
-                          repositionMinutes: Number(f.get('minutes')),
-                        });
-                      }}
-                    >
-                      <label>
-                        Vehicle
-                        <select name="vehicleId" required>
-                          {overview.vehicles
-                            .filter((v) => v.status === 'ACTIVE')
-                            .map((v) => (
-                              <option key={val(v.id)} value={val(v.id)}>
-                                {val(v.display_name)} · {val(v.id)}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <label>
-                        Additional repositioning minutes
-                        <input
-                          name="minutes"
-                          type="number"
-                          min="0"
-                          step="1"
-                          required
-                        />
-                      </label>
-                      <label className="owner-check">
-                        <input name="accepted" type="checkbox" required />{' '}
-                        Customer accepted quotation (online or offline)
-                      </label>
-                      <button className="button button-gold" disabled={busy}>
-                        Confirm reservation
-                      </button>
-                    </form>
-                  )}
+                  {r.status === 'QUOTED' &&
+                    ['ISSUED', 'ACCEPTED'].includes(val(r.quote_status)) &&
+                    !quoteExpired(r) && (
+                      <VehicleAssignment
+                        key={val(r.quote_id)}
+                        quoteAccepted={r.quote_status === 'ACCEPTED'}
+                        quoteExpiresAt={Number(r.quote_expires_at)}
+                        bookingId={val(r.id)}
+                        busy={busy}
+                        refreshSignal={overview}
+                        onConfirm={(
+                          vehicleId,
+                          repositionMinutes,
+                          offlineAcceptance,
+                          driverId,
+                        ) =>
+                          action({
+                            action: 'confirm',
+                            id: r.id,
+                            quoteId: r.quote_id,
+                            accepted: offlineAcceptance,
+                            vehicleId,
+                            repositionMinutes,
+                            driverId,
+                          })
+                        }
+                      />
+                    )}
+                  {['CONFIRMED', 'IN_PROGRESS'].includes(val(r.status)) &&
+                    r.vehicle_id != null && (
+                      <ReplaceDriver
+                        key={val(r.id) + ':' + val(r.driver_updated_at)}
+                        bookingId={val(r.id)}
+                        vehicleId={val(r.vehicle_id)}
+                        driverId={r.driver_id ? val(r.driver_id) : ''}
+                        busy={busy}
+                        onSave={(driverId) =>
+                          void action({
+                            action: 'assign-driver',
+                            id: r.id,
+                            driverId,
+                          })
+                        }
+                      />
+                    )}
                   {['CONFIRMED', 'IN_PROGRESS'].includes(val(r.status)) &&
                     r.scheduled_end != null && (
                       <form
@@ -565,7 +679,7 @@ export function OwnerInbox() {
                       .filter((v) => v.status === 'ACTIVE')
                       .map((v) => (
                         <option key={val(v.id)} value={val(v.id)}>
-                          {val(v.display_name)} · {val(v.id)}
+                          {val(v.display_name)} · {val(v.registration_number)}
                         </option>
                       ))}
                   </select>
@@ -591,6 +705,7 @@ export function OwnerInbox() {
             'Reviews',
             'Inquiries',
           ].includes(tab) && <AdminModules key={tab} mode={tab} />}
+          {tab === 'Drivers' && <DriverCalendar />}
           {tab === 'Portfolio' && <PortfolioManager />}
           {tab === 'Payments' && (
             <>

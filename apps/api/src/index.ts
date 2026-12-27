@@ -13,6 +13,8 @@ import {
   checkFleetAvailability,
 } from './domain/availability';
 import { getFleetCalendar } from './domain/fleet-calendar';
+import { driverCalendar } from './domain/driver-details';
+import { getAssignmentAvailability } from './domain/assignment-availability';
 import { customerRequest } from './domain/customer';
 import {
   ownerBookingAdditions,
@@ -27,6 +29,7 @@ import {
 import { DomainError } from './domain/errors';
 import {
   deliverNotifications,
+  deliverQuotationResponses,
   deliverCustomerNotifications,
   deliverPhotographyNotifications,
   deliverBookingAdditionNotifications,
@@ -107,7 +110,7 @@ app.post('/api/v1/admin/logout', async (c) => {
 });
 app.get('/api/v1/admin/bookings', async (c) => {
   const rows = await c.env.DB.prepare(
-    "SELECT id,public_reference,status,customer_name,customer_phone,customer_email,pickup,destination,requested_start,requested_end,(SELECT scheduled_end FROM vehicle_schedule WHERE booking_id=bookings.id) AS scheduled_end,(SELECT actual_completion FROM vehicle_schedule WHERE booking_id=bookings.id) AS actual_completion,(SELECT occupied_end FROM vehicle_schedule WHERE booking_id=bookings.id AND reservation_status='ACTIVE') AS available_after,(SELECT display_name FROM vehicles WHERE id=bookings.vehicle_id) AS vehicle_name,vehicle_id,passengers,special_requirements,(SELECT title FROM package_booking_details WHERE booking_id=bookings.id) AS package_title,(SELECT listed_price_paise/100.0 FROM package_booking_details WHERE booking_id=bookings.id) AS package_price_inr,(SELECT customized FROM package_booking_details WHERE booking_id=bookings.id) AS package_customized,(SELECT itinerary FROM package_booking_details WHERE booking_id=bookings.id) AS package_itinerary,(SELECT total_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS latest_quote_inr,(SELECT advance_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS advance_inr,(SELECT status FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_status FROM bookings ORDER BY created_at DESC LIMIT 100",
+    "SELECT id,public_reference,status,customer_name,customer_phone,customer_email,pickup,destination,requested_start,requested_end,(SELECT scheduled_end FROM vehicle_schedule WHERE booking_id=bookings.id) AS scheduled_end,(SELECT actual_completion FROM vehicle_schedule WHERE booking_id=bookings.id) AS actual_completion,(SELECT occupied_end FROM vehicle_schedule WHERE booking_id=bookings.id AND reservation_status='ACTIVE') AS available_after,(SELECT display_name FROM vehicles WHERE id=bookings.vehicle_id) AS vehicle_name,vehicle_id,coalesce((SELECT registration_number FROM booking_driver_details WHERE booking_id=bookings.id),(SELECT registration_number FROM vehicles WHERE id=bookings.vehicle_id)) AS registration_number,(SELECT driver_id FROM booking_driver_details WHERE booking_id=bookings.id) AS driver_id,(SELECT driver_name FROM booking_driver_details WHERE booking_id=bookings.id) AS driver_name,(SELECT driver_phone FROM booking_driver_details WHERE booking_id=bookings.id) AS driver_phone,(SELECT updated_at FROM booking_driver_details WHERE booking_id=bookings.id) AS driver_updated_at,passengers,special_requirements,(SELECT title FROM package_booking_details WHERE booking_id=bookings.id) AS package_title,(SELECT listed_price_paise/100.0 FROM package_booking_details WHERE booking_id=bookings.id) AS package_price_inr,(SELECT customized FROM package_booking_details WHERE booking_id=bookings.id) AS package_customized,(SELECT itinerary FROM package_booking_details WHERE booking_id=bookings.id) AS package_itinerary,(SELECT total_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS latest_quote_inr,(SELECT advance_paise/100.0 FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS advance_inr,(SELECT status FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_status,(SELECT id FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_id,(SELECT expires_at FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_expires_at,(SELECT accepted_at FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_accepted_at,(SELECT acceptance_kind FROM quotations WHERE booking_id=bookings.id ORDER BY revision DESC LIMIT 1) AS quote_acceptance_kind FROM bookings ORDER BY created_at DESC LIMIT 100",
   ).all();
   return c.json({ bookings: rows.results });
 });
@@ -155,6 +158,27 @@ app.get('/api/v1/admin/fleet', async (c) =>
   c.json(await getFleetCalendar(c.env.DB)),
 );
 
+app.get('/api/v1/admin/assignment-availability', async (c) => {
+  const minutes = c.req.query('repositionMinutes');
+  if (minutes === undefined || !/^\d{1,5}$/.test(minutes))
+    return c.json({ error: 'Enter valid repositioning minutes.' }, 400);
+  try {
+    return c.json(
+      await getAssignmentAvailability(
+        c.env.DB,
+        c.req.query('bookingId'),
+        Number(minutes),
+        c.req.query('vehicleId'),
+      ),
+    );
+  } catch (error) {
+    if (error instanceof DomainError && error.code !== 'DATABASE_UNAVAILABLE') {
+      return c.json({ error: error.message }, 409);
+    }
+    throw error;
+  }
+});
+
 app.get('/api/v1/admin/overview', async (c) => {
   const db = c.env.DB;
   const [reservations, vehicles, payments, notifications] = await db.batch([
@@ -162,13 +186,13 @@ app.get('/api/v1/admin/overview', async (c) => {
       "SELECT r.id,r.category,r.occupied_start,r.service_end,r.occupied_end,r.status,b.public_reference FROM vehicle_reservations r LEFT JOIN bookings b ON b.id=r.booking_id WHERE r.status='ACTIVE' ORDER BY r.occupied_start LIMIT 200",
     ),
     db.prepare(
-      'SELECT id,display_name,passenger_capacity,capacity_status,status,turnaround_minutes FROM vehicles',
+      'SELECT id,display_name,passenger_capacity,capacity_status,status,turnaround_minutes,registration_number,preferred_driver_id FROM vehicles',
     ),
     db.prepare(
       'SELECT p.id,p.booking_id,p.kind,p.amount_paise,p.method,p.recorded_at,b.public_reference FROM offline_payment_records p JOIN bookings b ON b.id=p.booking_id ORDER BY p.recorded_at DESC LIMIT 200',
     ),
     db.prepare(
-      "SELECT n.event_type,n.status,n.attempt_count,n.created_at,n.error_category,b.public_reference FROM notification_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Customer: '||n.event,n.status,n.attempts,n.due,NULL,b.public_reference FROM customer_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Photography: '||recipient_kind||' '||event,status,attempts,due,NULL,request_id FROM photography_outbox ORDER BY 4 DESC LIMIT 100",
+      "SELECT n.event_type,n.status,n.attempt_count,n.created_at,n.error_category,b.public_reference FROM notification_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Customer: '||n.event,n.status,n.attempts,n.due,NULL,b.public_reference FROM customer_outbox n JOIN bookings b ON b.id=n.booking_id UNION ALL SELECT 'Photography: '||recipient_kind||' '||event,status,attempts,due,NULL,request_id FROM photography_outbox UNION ALL SELECT 'Owner: quotation '||n.event,n.status,n.attempts,n.created_at,n.error_category,b.public_reference FROM owner_quotation_outbox n JOIN bookings b ON b.id=n.booking_id ORDER BY 4 DESC LIMIT 100",
     ),
   ]);
   return c.json({
@@ -205,23 +229,29 @@ app.post('/api/v1/admin/actions', async (c) => {
   }
 });
 
+app.get('/api/v1/admin/drivers', async (c) =>
+  c.json(await driverCalendar(c.env.DB)),
+);
 app.get('/api/v1/admin/modules', async (c) => {
   const db = c.env.DB;
-  const [vehicles, packages, photos, reviews, inquiries] = await db.batch([
-    db.prepare('SELECT * FROM vehicles'),
-    db.prepare('SELECT * FROM tour_packages'),
-    db.prepare('SELECT * FROM photo_requests ORDER BY start'),
-    db.prepare('SELECT * FROM customer_reviews'),
-    db.prepare(
-      'SELECT * FROM contact_inquiries ORDER BY created DESC LIMIT 200',
-    ),
-  ]);
+  const [vehicles, packages, photos, reviews, inquiries, drivers] =
+    await db.batch([
+      db.prepare('SELECT * FROM vehicles'),
+      db.prepare('SELECT * FROM tour_packages'),
+      db.prepare('SELECT * FROM photo_requests ORDER BY start'),
+      db.prepare('SELECT * FROM customer_reviews'),
+      db.prepare(
+        'SELECT * FROM contact_inquiries ORDER BY created DESC LIMIT 200',
+      ),
+      db.prepare('SELECT * FROM drivers ORDER BY name,id'),
+    ]);
   return c.json({
     vehicles: vehicles?.results,
     packages: packages?.results,
     photos: photos?.results,
     reviews: reviews?.results,
     inquiries: inquiries?.results,
+    drivers: drivers?.results,
   });
 });
 app.post('/api/v1/admin/modules', async (c) => {
@@ -355,6 +385,14 @@ app.post('/api/v1/bookings/track', async (c) => {
   if ('additionQueued' in result && result.additionQueued) {
     c.executionCtx.waitUntil(deliverBookingAdditionNotifications(c.env));
   }
+  if ('quotationResponseQueued' in result && result.quotationResponseQueued) {
+    c.executionCtx.waitUntil(
+      Promise.all([
+        deliverQuotationResponses(c.env),
+        deliverCustomerNotifications(c.env),
+      ]),
+    );
+  }
   return c.json(result, result.status);
 });
 
@@ -402,6 +440,7 @@ export default Object.assign(app, {
         deliverCustomerNotifications(env),
         deliverPhotographyNotifications(env),
         deliverBookingAdditionNotifications(env),
+        deliverQuotationResponses(env),
       ]),
     );
   },

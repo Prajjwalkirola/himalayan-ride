@@ -339,6 +339,7 @@ beforeEach(async () => {
     GMAIL_CLIENT_SECRET: 'fixture-secret',
 
     GMAIL_REFRESH_TOKEN: 'fixture-refresh',
+    MAIL_FROM_EMAIL: 'sender@example.test',
 
     OWNER_NOTIFICATION_EMAIL: 'owner@example.test',
 
@@ -869,4 +870,160 @@ it('rejects malformed and unsafe customer website URLs', async () => {
       attempts: 0,
     });
   }
+});
+
+it('delivers both booking queues through Apps Script without Gmail credentials', async () => {
+  env.MAIL_TRANSPORT = 'apps-script';
+  env.APPS_SCRIPT_MAIL_URL = 'https://script.google.com/macros/s/fixture/exec';
+  env.APPS_SCRIPT_MAIL_SECRET = 'b'.repeat(64);
+  delete env.GMAIL_CLIENT_ID;
+  delete env.GMAIL_CLIENT_SECRET;
+  delete env.GMAIL_REFRESH_TOKEN;
+  const sent: Array<{
+    id: string;
+    to: string;
+    html?: string;
+    inlineLogo?: { cid: string };
+  }> = [];
+  const relay = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const payload = JSON.parse(JSON.parse(String(init?.body)).payload);
+    sent.push(payload);
+    return Response.json({ id: payload.id, status: 'SENT' });
+  });
+  vi.stubGlobal('fetch', relay);
+  await deliver();
+  expect(relay).toHaveBeenCalledTimes(2);
+  expect(sent.map((msg) => msg.to).sort()).toEqual([
+    'owner@example.test',
+    'traveler@example.test',
+  ]);
+  expect(sent.find((msg) => msg.to === 'owner@example.test')).toMatchObject({
+    html: expect.stringContaining('href="https://example.test/admin"'),
+  });
+  expect(sent.find((msg) => msg.to === 'traveler@example.test')).toMatchObject({
+    html: expect.stringContaining('cid:laadli-brand'),
+    inlineLogo: { cid: 'laadli-brand' },
+  });
+  expect(await owner()).toMatchObject({ status: 'SENT', attempt_count: 1 });
+  expect(await customer()).toMatchObject({ status: 'SENT', attempts: 1 });
+});
+
+it('defers quota exhaustion and keeps ambiguous sends from automatically retrying', async () => {
+  env.MAIL_TRANSPORT = 'apps-script';
+  env.APPS_SCRIPT_MAIL_URL = 'https://script.google.com/macros/s/fixture/exec';
+  env.APPS_SCRIPT_MAIL_SECRET = 'b'.repeat(64);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const payload = JSON.parse(JSON.parse(String(init?.body)).payload);
+      return Response.json({
+        id: payload.id,
+        status: payload.to === 'owner@example.test' ? 'QUOTA' : 'UNCERTAIN',
+      });
+    }),
+  );
+  await deliver();
+  expect(await owner()).toMatchObject({
+    status: 'FAILED',
+    error_category: 'RATE_LIMIT',
+  });
+  expect((await owner())!.next_attempt_at).toBeGreaterThan(now() + 86000);
+  expect(await customer()).toMatchObject({
+    status: 'DEAD_LETTER',
+    attempts: 1,
+  });
+});
+
+it('renders email support contacts from environment variables instead of fixed values', async () => {
+  env.PUBLIC_BUSINESS_PHONE = '+919000000000';
+  env.PUBLIC_BUSINESS_EMAIL = 'support@example.test';
+  await deliver();
+  const customerRaw = messages.find((message) =>
+    message.includes('To: traveler@example.test'),
+  )!;
+  expect(customerRaw).toContain('Reply-To: support@example.test');
+  expect(customerRaw).toContain('<sender@example.test>');
+  const message = customerMessage();
+  expect(message.html).toContain('tel:+919000000000');
+  expect(message.html).toContain('mailto:support@example.test');
+  expect(message.text).toContain('+919000000000');
+  expect(message.text).toContain('support@example.test');
+  expect(message.html).not.toContain('owner@example.test');
+});
+
+it('does not expose a private owner email as public contact when support configuration is absent', async () => {
+  env.PUBLIC_BUSINESS_PHONE = 'invalid';
+  env.PUBLIC_BUSINESS_EMAIL = 'invalid';
+  await deliver();
+  const raw = messages.find((message) =>
+    message.includes('To: traveler@example.test'),
+  )!;
+  expect(raw).not.toContain('Reply-To:');
+  const message = customerMessage();
+  expect(message.html).not.toContain('mailto:');
+  expect(message.html).not.toContain('tel:');
+  expect(message.html).not.toContain('owner@example.test');
+});
+
+it('includes a normal authenticated admin CTA in the Gmail booking email and no private information in its URL', async () => {
+  await deliver();
+  const raw = messages
+    .find((msg) => msg.includes('To: owner@example.test'))!
+    .replace(/\r\n/g, '\n');
+  const boundary = raw
+    .slice(0, raw.indexOf('\n\n'))
+    .match(/boundary="([^"\n]+)"/i)?.[1];
+  expect(boundary).toBeDefined();
+  const parts = raw
+    .slice(raw.indexOf('\n\n') + 2)
+    .split('--' + boundary)
+    .slice(1, -1);
+  expect(parts).toHaveLength(2);
+  const decoded = parts.map((part) => {
+    const end = part.indexOf('\n\n', 1);
+    return Buffer.from(
+      part.slice(end + 2).replace(/\s/g, ''),
+      'base64',
+    ).toString('utf8');
+  });
+  expect(decoded[0]).toContain(
+    'Open Admin Dashboard: https://example.test/admin',
+  );
+  expect(decoded[1]).toContain('href="https://example.test/admin"');
+  expect(decoded[1]).toContain('Open Admin Dashboard');
+  expect(decoded[1]).toContain('New booking request');
+  const links = [...decoded[1]!.matchAll(/href="([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  expect(links).toEqual([
+    'https://example.test/admin',
+    'https://example.test/admin',
+  ]);
+  for (const body of decoded) {
+    expect(body).not.toContain('traveler@example.test');
+    expect(body).not.toContain('Synthetic Traveler');
+    expect(body).not.toContain(token);
+    expect(body).not.toContain(storedHash);
+  }
+});
+
+it('sends the owner message without a link when the site origin is invalid', async () => {
+  env.MAIL_TRANSPORT = 'apps-script';
+  env.APPS_SCRIPT_MAIL_URL = 'https://script.google.com/macros/s/fixture/exec';
+  env.APPS_SCRIPT_MAIL_SECRET = 'b'.repeat(64);
+  env.CUSTOMER_SITE_URL = 'https://example.test/?unsafe=1';
+  const sent: Array<{ html: string; text: string }> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const payload = JSON.parse(JSON.parse(String(init?.body)).payload);
+      sent.push(payload);
+      return Response.json({ id: payload.id, status: 'SENT' });
+    }),
+  );
+  await deliverNotifications(env);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.html).not.toContain('href=');
+  expect(sent[0]?.text).not.toContain('https://example.test');
+  expect(await owner()).toMatchObject({ status: 'SENT' });
 });

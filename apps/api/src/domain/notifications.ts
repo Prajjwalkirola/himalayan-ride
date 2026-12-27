@@ -1,16 +1,26 @@
 import { trackingToken } from './customer';
 
 import { renderEmail } from './email/layout';
+import { renderOwnerNotification } from './email/owner-notification';
 
 import {
-  LAADLI_BRAND,
+  emailBrand,
   normalizeEmailEvent,
   createEmailTemplate,
 } from './email/templates';
 
-import { buildMimeMessage } from './email/mime';
-import { EMAIL_LOGO_CID, EMAIL_LOGO_BASE64 } from './email/logo';
-import { base64UrlUtf8, validEmail } from './email/utils';
+import {
+  mailConfigured,
+  sendMail,
+  MailDeliveryError,
+  type MailConfiguration,
+} from './email/transport';
+import {
+  EMAIL_LOGO_CID,
+  EMAIL_RELAY_LOGO_CID,
+  EMAIL_LOGO_BASE64,
+} from './email/logo';
+import { validEmail } from './email/utils';
 
 import type { EmailBooking } from './email/types';
 
@@ -24,37 +34,31 @@ import {
 // CONFIGURATION
 // ======================================================
 
-export interface MailBindings {
+export interface MailBindings extends MailConfiguration {
   DB: D1Database;
   CUSTOMER_TRACKING_SECRET?: string;
   CUSTOMER_SITE_URL?: string;
-  GMAIL_CLIENT_ID?: string;
-  GMAIL_CLIENT_SECRET?: string;
-  GMAIL_REFRESH_TOKEN?: string;
   OWNER_NOTIFICATION_EMAIL?: string;
 }
 
 const MAX_ATTEMPTS = 5;
 const PROCESSING_TIMEOUT = 900;
 
-const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-
 // ======================================================
 // SHARED EMAIL UTILITIES
 // ======================================================
 
-function gmailConfigured(env: MailBindings): boolean {
-  return Boolean(
-    env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN,
-  );
+function retryDelay(attempt: number, error: unknown): number {
+  return error instanceof MailDeliveryError && error.category === 'RATE_LIMIT'
+    ? 24 * 60 * 60
+    : Math.min(3600, 60 * 2 ** attempt);
 }
 
-function retryDelay(attempt: number): number {
-  return Math.min(3600, 60 * 2 ** attempt);
-}
-
-function encodeMessage(message: string): string {
-  return base64UrlUtf8(message);
+function failedStatus(attempt: number, error: unknown) {
+  return attempt >= MAX_ATTEMPTS ||
+    (error instanceof MailDeliveryError && error.permanent)
+    ? 'DEAD_LETTER'
+    : 'FAILED';
 }
 
 function customerSite(env: MailBindings): URL | null {
@@ -86,69 +90,6 @@ function customerSite(env: MailBindings): URL | null {
 }
 
 // ======================================================
-// GOOGLE OAUTH ACCESS TOKEN
-// ======================================================
-
-async function accessToken(env: MailBindings): Promise<string> {
-  if (!gmailConfigured(env)) {
-    throw Error('Gmail configuration unavailable');
-  }
-
-  const response = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-
-    body: new URLSearchParams({
-      client_id: env.GMAIL_CLIENT_ID!,
-      client_secret: env.GMAIL_CLIENT_SECRET!,
-      refresh_token: env.GMAIL_REFRESH_TOKEN!,
-      grant_type: 'refresh_token',
-    }),
-  });
-
-  if (!response.ok) {
-    throw Error('OAuth failed');
-  }
-
-  const data = await response.json<{
-    access_token?: string;
-  }>();
-
-  if (typeof data.access_token !== 'string' || !data.access_token) {
-    throw Error('Invalid OAuth response');
-  }
-
-  return data.access_token;
-}
-
-// ======================================================
-// GMAIL MESSAGE DELIVERY
-// ======================================================
-
-async function sendMessage(env: MailBindings, message: string): Promise<void> {
-  const token = await accessToken(env);
-
-  const response = await fetch(
-    'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
-    {
-      method: 'POST',
-
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-
-      body: JSON.stringify({
-        raw: encodeMessage(message),
-      }),
-    },
-  );
-
-  if (!response.ok) {
-    throw Error('Delivery failed');
-  }
-}
-
-// ======================================================
 // OWNER NOTIFICATIONS
 // ======================================================
 
@@ -157,7 +98,7 @@ export async function deliverNotifications(env: MailBindings) {
 
   const recipient = env.OWNER_NOTIFICATION_EMAIL;
 
-  if (!gmailConfigured(env) || !recipient || !EMAIL_PATTERN.test(recipient)) {
+  if (!mailConfigured(env) || !recipient || !validEmail(recipient)) {
     return;
   }
 
@@ -173,7 +114,7 @@ export async function deliverNotifications(env: MailBindings) {
 
     FROM notification_outbox
 
-    WHERE (
+    WHERE attempt_count < 5 AND ((
       status IN ('PENDING', 'FAILED')
       AND next_attempt_at <= ?
     )
@@ -181,7 +122,7 @@ export async function deliverNotifications(env: MailBindings) {
     OR (
       status = 'PROCESSING'
       AND last_attempt_at < ?
-    )
+    ))
 
     LIMIT 5
   `,
@@ -207,6 +148,7 @@ export async function deliverNotifications(env: MailBindings) {
         last_attempt_at = ?
 
       WHERE id = ?
+        AND attempt_count < 5
 
         AND (
 
@@ -248,16 +190,35 @@ export async function deliverNotifications(env: MailBindings) {
           listed_price_paise: number | null;
           customized: number;
         }>();
-      const subject = pack
-        ? 'Laadli Travels tour package update'
-        : 'Laadli Travels booking update';
-      const message =
-        `To: ${recipient}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${row.event_type}. Open your owner dashboard to review. Internal reference: ${row.booking_id}` +
+      const newRequest = row.event_type === 'BOOKING_REQUESTED';
+      const heading = newRequest
+        ? pack
+          ? 'New tour package request'
+          : 'New booking request'
+        : pack
+          ? 'Tour package booking update'
+          : 'Booking update';
+      const subject = 'Laadli Travels | ' + heading;
+      const body =
+        `${newRequest ? 'A new request is waiting for your review.' : 'A booking has been confirmed.'}\r\nInternal reference: ${row.booking_id}` +
         (pack
           ? `\r\nPackage: ${pack.title}\r\nDuration: ${pack.duration}\r\nListed package fare: ${pack.listed_price_paise === null ? 'Custom quotation' : (pack.listed_price_paise / 100).toFixed(2) + ' INR'}\r\nCustomization review: ${pack.customized ? 'Required' : 'Standard package'}`
           : '');
 
-      await sendMessage(env, message);
+      const brand = emailBrand(env);
+      const rendered = renderOwnerNotification(
+        subject,
+        heading,
+        body,
+        customerSite(env),
+      );
+      await sendMail(env, 'owner:' + row.id, {
+        to: recipient,
+        fromName: brand.senderName,
+        fromEmail: brand.senderEmail,
+        replyTo: brand.replyTo,
+        ...rendered,
+      });
 
       await db
         .prepare(
@@ -275,7 +236,7 @@ export async function deliverNotifications(env: MailBindings) {
         )
         .bind(Math.floor(Date.now() / 1000), row.id, claim)
         .run();
-    } catch {
+    } catch (error) {
       await db
         .prepare(
           `
@@ -284,16 +245,17 @@ export async function deliverNotifications(env: MailBindings) {
         SET
           status = ?,
           next_attempt_at = ?,
-          error_category = 'PROVIDER'
+          error_category = ?
 
         WHERE id = ?
           AND attempt_count = ?
       `,
         )
         .bind(
-          claim >= MAX_ATTEMPTS ? 'DEAD_LETTER' : 'FAILED',
+          failedStatus(claim, error),
 
-          now + retryDelay(claim),
+          now + retryDelay(claim, error),
+          error instanceof MailDeliveryError ? error.category : 'PROVIDER',
 
           row.id,
           claim,
@@ -301,6 +263,12 @@ export async function deliverNotifications(env: MailBindings) {
         .run();
     }
   }
+  await db
+    .prepare(
+      "UPDATE notification_outbox SET status='DEAD_LETTER',error_category='UNKNOWN' WHERE status='PROCESSING' AND attempt_count>=5 AND last_attempt_at<?",
+    )
+    .bind(now - PROCESSING_TIMEOUT)
+    .run();
 }
 
 // ======================================================
@@ -364,7 +332,7 @@ async function privateTrackingLink(
 // ======================================================
 
 export async function deliverCustomerNotifications(env: MailBindings) {
-  if (!trackingConfigured(env) || !gmailConfigured(env)) {
+  if (!trackingConfigured(env) || !mailConfigured(env)) {
     return;
   }
 
@@ -393,7 +361,7 @@ export async function deliverCustomerNotifications(env: MailBindings) {
     JOIN bookings b
       ON b.id = n.booking_id
 
-    WHERE (
+    WHERE n.attempts < 5 AND (
 
       (
         n.status IN ('PENDING', 'FAILED')
@@ -447,6 +415,7 @@ export async function deliverCustomerNotifications(env: MailBindings) {
         )
 
         AND due <= ?
+        AND attempts < 5
 
       RETURNING attempts
     `,
@@ -473,12 +442,14 @@ export async function deliverCustomerNotifications(env: MailBindings) {
           b.requested_start,
           b.requested_end,
           b.passengers,
-          v.display_name AS vehicle_name
+          v.display_name AS vehicle_name,
+          d.driver_name, d.driver_phone, coalesce(d.registration_number,v.registration_number) AS registration_number
 
         FROM bookings b
 
         LEFT JOIN vehicles v
           ON v.id = b.vehicle_id
+        LEFT JOIN booking_driver_details d ON d.booking_id=b.id
 
         WHERE b.id = ?
 
@@ -499,6 +470,9 @@ export async function deliverCustomerNotifications(env: MailBindings) {
           requested_end: number;
           passengers: number;
           vehicle_name: string | null;
+          registration_number: string | null;
+          driver_name: string | null;
+          driver_phone: string | null;
         }>();
 
       // Validate customer email.
@@ -589,7 +563,18 @@ export async function deliverCustomerNotifications(env: MailBindings) {
                 advance_paise: number | null;
                 expires_at: number;
               }>()
-          : null;
+          : normalizeEmailEvent(row.event) === 'BOOKING_CONFIRMED'
+            ? await db
+                .prepare(
+                  `SELECT q.total_paise,q.advance_paise,q.expires_at FROM vehicle_reservations r JOIN quotations q ON q.id=r.quotation_id WHERE r.booking_id=?`,
+                )
+                .bind(row.booking_id)
+                .first<{
+                  total_paise: number;
+                  advance_paise: number | null;
+                  expires_at: number;
+                }>()
+            : null;
 
       const booking: EmailBooking = {
         reference: row.public_reference,
@@ -603,6 +588,17 @@ export async function deliverCustomerNotifications(env: MailBindings) {
         passengers: current.passengers,
         trackingLink: link,
         ...(current.vehicle_name ? { vehicle: current.vehicle_name } : {}),
+        ...(current.registration_number
+          ? { registrationNumber: current.registration_number }
+          : {}),
+        ...(current.driver_name &&
+        ['CONFIRMED', 'IN_PROGRESS'].includes(current.status)
+          ? { driverName: current.driver_name }
+          : {}),
+        ...(current.driver_phone &&
+        ['CONFIRMED', 'IN_PROGRESS'].includes(current.status)
+          ? { driverPhone: current.driver_phone }
+          : {}),
         ...(quotation
           ? {
               totalPaise: quotation.total_paise,
@@ -615,9 +611,20 @@ export async function deliverCustomerNotifications(env: MailBindings) {
       };
 
       let event = normalizeEmailEvent(row.event);
+      if (
+        event === 'BOOKING_CONFIRMED' &&
+        current.status === 'IN_PROGRESS' &&
+        current.driver_name &&
+        current.driver_phone
+      )
+        event = 'DRIVER_DETAILS_UPDATED';
       // Avoid sending stale confirmation or quotation instructions.
       if (
         (event === 'BOOKING_CONFIRMED' && current.status !== 'CONFIRMED') ||
+        (event === 'DRIVER_DETAILS_UPDATED' &&
+          (!['CONFIRMED', 'IN_PROGRESS'].includes(current.status) ||
+            !current.driver_name ||
+            !current.driver_phone)) ||
         (event === 'QUOTATION_ISSUED' && !quotation) ||
         ([
           'BOOKING_REQUESTED',
@@ -670,22 +677,22 @@ export async function deliverCustomerNotifications(env: MailBindings) {
             value: 'Changes subject to owner quotation and confirmation',
           });
       }
-      const rendered = renderEmail(
-        { ...LAADLI_BRAND, logoCid: EMAIL_LOGO_CID },
-        booking,
-        template,
-      );
-      const message = buildMimeMessage({
-        fromName: LAADLI_BRAND.senderName,
-        fromEmail: LAADLI_BRAND.senderEmail,
-        replyTo: LAADLI_BRAND.replyTo,
+      const logoCid =
+        env.MAIL_TRANSPORT === 'apps-script'
+          ? EMAIL_RELAY_LOGO_CID
+          : EMAIL_LOGO_CID;
+      const brand = emailBrand(env);
+      const rendered = renderEmail({ ...brand, logoCid }, booking, template);
+      await sendMail(env, 'customer:' + row.id, {
+        fromName: brand.senderName,
+        fromEmail: brand.senderEmail,
+        replyTo: brand.replyTo,
         to: current.customer_email,
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
-        inlineLogo: { cid: EMAIL_LOGO_CID, base64: EMAIL_LOGO_BASE64 },
+        inlineLogo: { cid: logoCid, base64: EMAIL_LOGO_BASE64 },
       });
-      await sendMessage(env, message);
 
       // ------------------------------------------------
       // Mark successful delivery
@@ -704,7 +711,7 @@ export async function deliverCustomerNotifications(env: MailBindings) {
         )
         .bind(row.id, claim)
         .run();
-    } catch {
+    } catch (error) {
       // ------------------------------------------------
       // Schedule retry or dead-letter failed delivery
       // ------------------------------------------------
@@ -723,9 +730,9 @@ export async function deliverCustomerNotifications(env: MailBindings) {
       `,
         )
         .bind(
-          claim >= MAX_ATTEMPTS ? 'DEAD_LETTER' : 'FAILED',
+          failedStatus(claim, error),
 
-          now + retryDelay(claim),
+          now + retryDelay(claim, error),
 
           row.id,
           claim,
@@ -733,11 +740,17 @@ export async function deliverCustomerNotifications(env: MailBindings) {
         .run();
     }
   }
+  await db
+    .prepare(
+      "UPDATE customer_outbox SET status='DEAD_LETTER' WHERE status='PROCESSING' AND attempts>=5 AND due<=?",
+    )
+    .bind(now)
+    .run();
 }
 
 // Photography events are recorded by database triggers and delivered independently.
 export async function deliverPhotographyNotifications(env: MailBindings) {
-  if (!gmailConfigured(env)) return;
+  if (!mailConfigured(env)) return;
   const db = env.DB,
     now = Math.floor(Date.now() / 1000);
   const rows = await db
@@ -800,24 +813,25 @@ export async function deliverPhotographyNotifications(env: MailBindings) {
         row.recipient_kind === 'OWNER'
           ? `${category} request ${row.request_id}. Sign in to the owner dashboard to view details.`
           : `${category} service: ${photo.service}\nStatus: ${photo.status}\nVenue: ${photo.venue}\nStart (IST): ${new Date(photo.start * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}\nEnd (IST): ${new Date(photo.end * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}\nDescription: ${photo.notes || 'Not provided'}\nReference: ${row.request_id}`;
-      await sendMessage(
-        env,
-        `To: ${recipient}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${body}`,
-      );
+      await sendMail(env, 'photo:' + row.id, {
+        to: recipient,
+        subject,
+        text: body,
+      });
       await db
         .prepare(
           "UPDATE photography_outbox SET status='SENT' WHERE id=? AND attempts=?",
         )
         .bind(row.id, claim)
         .run();
-    } catch {
+    } catch (error) {
       await db
         .prepare(
           'UPDATE photography_outbox SET status=?,due=? WHERE id=? AND attempts=?',
         )
         .bind(
-          claim >= 5 ? 'DEAD_LETTER' : 'FAILED',
-          now + retryDelay(claim),
+          failedStatus(claim, error),
+          now + retryDelay(claim, error),
           row.id,
           claim,
         )
@@ -837,7 +851,7 @@ export async function deliverPhotographyNotifications(env: MailBindings) {
 // No free-form customer text or private tracking credential is sent in the mail.
 export async function deliverBookingAdditionNotifications(env: MailBindings) {
   const recipient = env.OWNER_NOTIFICATION_EMAIL;
-  if (!gmailConfigured(env) || !recipient || !validEmail(recipient)) return;
+  if (!mailConfigured(env) || !recipient || !validEmail(recipient)) return;
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   const rows = await db
@@ -863,24 +877,25 @@ export async function deliverBookingAdditionNotifications(env: MailBindings) {
         .first<string>('public_reference');
       if (!booking || !/^HR-[A-F0-9]{24}$/.test(booking))
         throw Error('Unavailable');
-      await sendMessage(
-        env,
-        `To: ${recipient}\r\nSubject: Laadli Travels booking addition request\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nAn addition was requested for booking ${booking}. Sign in to the owner dashboard and open Booking additions to review it.`,
-      );
+      await sendMail(env, 'addition:' + row.booking_id + ':' + row.id, {
+        to: recipient,
+        subject: 'Laadli Travels booking addition request',
+        text: `An addition was requested for booking ${booking}. Sign in to the owner dashboard and open Booking additions to review it.`,
+      });
       await db
         .prepare(
           "UPDATE booking_additions SET mail_status='SENT' WHERE booking_id=? AND id=? AND mail_attempts=?",
         )
         .bind(row.booking_id, row.id, claim)
         .run();
-    } catch {
+    } catch (error) {
       await db
         .prepare(
           'UPDATE booking_additions SET mail_status=?,mail_due=? WHERE booking_id=? AND id=? AND mail_attempts=?',
         )
         .bind(
-          claim >= MAX_ATTEMPTS ? 'DEAD_LETTER' : 'FAILED',
-          now + retryDelay(claim),
+          failedStatus(claim, error),
+          now + retryDelay(claim, error),
           row.booking_id,
           row.id,
           claim,
@@ -891,6 +906,88 @@ export async function deliverBookingAdditionNotifications(env: MailBindings) {
   await db
     .prepare(
       "UPDATE booking_additions SET mail_status='DEAD_LETTER' WHERE mail_status='PROCESSING' AND mail_attempts>=5 AND mail_due<=?",
+    )
+    .bind(now)
+    .run();
+}
+
+// Owner quotation responses have their own durable queue. They use the same
+// configured mail transport and safe retry categories as other notifications.
+export async function deliverQuotationResponses(env: MailBindings) {
+  const db = env.DB;
+  const recipient = env.OWNER_NOTIFICATION_EMAIL;
+  if (!mailConfigured(env) || !recipient || !validEmail(recipient)) return;
+  const now = Math.floor(Date.now() / 1000);
+  const rows = await db
+    .prepare(
+      `
+    SELECT n.quote_id, n.event, b.public_reference, q.revision, q.total_paise
+    FROM owner_quotation_outbox n
+    JOIN bookings b ON b.id=n.booking_id JOIN quotations q ON q.id=n.quote_id
+    WHERE n.status IN ('PENDING','FAILED','PROCESSING') AND n.attempts<5 AND n.due<=?
+    AND (b.retention_eligible_at IS NULL OR b.retention_eligible_at>?)
+    ORDER BY n.created_at,n.quote_id LIMIT 5
+  `,
+    )
+    .bind(now, now)
+    .all<{
+      quote_id: string;
+      event: 'ACCEPTED' | 'DECLINED';
+      public_reference: string;
+      revision: number;
+      total_paise: number;
+    }>();
+  for (const row of rows.results) {
+    const claim = await db
+      .prepare(
+        `UPDATE owner_quotation_outbox SET status='PROCESSING', attempts=attempts+1,due=? WHERE quote_id=? AND status IN ('PENDING','FAILED','PROCESSING') AND attempts<5 AND due<=? RETURNING attempts`,
+      )
+      .bind(now + PROCESSING_TIMEOUT, row.quote_id, now)
+      .first<number>('attempts');
+    if (!claim) continue;
+    try {
+      const accepted = row.event === 'ACCEPTED';
+      const heading = accepted
+        ? 'Customer accepted quotation'
+        : 'Customer declined quotation';
+      const rendered = renderOwnerNotification(
+        'Laadli Travels | ' + heading,
+        heading,
+        `Booking reference: ${row.public_reference}\r\nQuotation revision: ${row.revision}\r\nFare: INR ${(row.total_paise / 100).toFixed(2)}\r\n${accepted ? 'The customer has accepted this quotation online. Review the latest quotation and vehicle availability before confirming the reservation.' : 'The customer has declined this quotation. Review the booking before issuing a revised quotation.'}`,
+        customerSite(env),
+      );
+      const brand = emailBrand(env);
+      await sendMail(env, 'owner-quote:' + row.quote_id, {
+        to: recipient,
+        fromName: brand.senderName,
+        fromEmail: brand.senderEmail,
+        replyTo: brand.replyTo,
+        ...rendered,
+      });
+      await db
+        .prepare(
+          "UPDATE owner_quotation_outbox SET status='SENT',error_category=NULL WHERE quote_id=? AND attempts=?",
+        )
+        .bind(row.quote_id, claim)
+        .run();
+    } catch (error) {
+      await db
+        .prepare(
+          'UPDATE owner_quotation_outbox SET status=?,due=?,error_category=? WHERE quote_id=? AND attempts=?',
+        )
+        .bind(
+          failedStatus(claim, error),
+          now + retryDelay(claim, error),
+          error instanceof MailDeliveryError ? error.category : 'PROVIDER',
+          row.quote_id,
+          claim,
+        )
+        .run();
+    }
+  }
+  await db
+    .prepare(
+      "UPDATE owner_quotation_outbox SET status='DEAD_LETTER',error_category='UNKNOWN' WHERE status='PROCESSING' AND attempts>=5 AND due<=?",
     )
     .bind(now)
     .run();

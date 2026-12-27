@@ -24,3 +24,7 @@ Create separate D1 databases for preview and production, replace UUID placeholde
 ## Checks executed in this environment
 
 Both existing SQL migrations executed successfully on Python SQLite with foreign keys enabled. Integrity check returned `ok`; foreign-key check returned no rows. Setup script created all three files successfully. pnpm installation was blocked by npm registry DNS/network failure; no full build or automated application tests were executed. SQLite checks are not a substitute for Wrangler/D1 tests.
+
+## Alternative mail transport
+
+See [MAIL-RELAY-UPDATE.md](MAIL-RELAY-UPDATE.md) for the optional owner-authorized Apps Script MailApp relay, setup, quotas, test and rollback. The default remains Gmail API until explicitly selected. Set the authorized `MAIL_FROM_EMAIL` binding in Gmail mode; use public contact environment settings in both web and API as documented in the relay guide. No schema migration is required.

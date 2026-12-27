@@ -127,6 +127,7 @@ function configureBookingTest() {
     GMAIL_CLIENT_SECRET: 'synthetic-client-secret',
 
     GMAIL_REFRESH_TOKEN: 'synthetic-refresh-token',
+    MAIL_FROM_EMAIL: 'sender@example.test',
 
     OWNER_NOTIFICATION_EMAIL: 'owner@example.test',
 
@@ -310,6 +311,7 @@ it('exposes only published packages and active verified vehicles', async () => {
     {
       action: 'vehicle',
       id: 'fixture-car',
+      registrationNumber: 'TESTCAR01',
       title: 'Fixture car',
       manufacturer: 'Toyota',
       model: 'Innova',
@@ -320,6 +322,26 @@ it('exposes only published packages and active verified vehicles', async () => {
     c,
   );
 
+  const carDraft = {
+    action: 'vehicle',
+    id: 'invalid-car',
+    title: 'Other fixture',
+    manufacturer: 'Toyota',
+    model: 'Innova',
+    capacity: 6,
+    turnaround: 60,
+    active: true,
+  };
+  expect((await request('admin/modules', carDraft, c)).status).toBe(409);
+  expect(
+    (
+      await request(
+        'admin/modules',
+        { ...carDraft, registrationNumber: 'test-car01' },
+        c,
+      )
+    ).status,
+  ).toBe(409);
   const pkg = {
     action: 'package',
     id: 'fixture-package',
@@ -394,6 +416,7 @@ it('exposes only published packages and active verified vehicles', async () => {
     {
       action: 'vehicle',
       id: 'fixture-car',
+      registrationNumber: 'TESTCAR01',
       title: 'Fixture car',
       manufacturer: 'Toyota',
       model: 'Innova',
@@ -531,6 +554,7 @@ it('creates fixed fare quotations from stored prices and protects tracking data'
     {
       action: 'vehicle',
       id: 'fixture-car',
+      registrationNumber: 'TESTCAR01',
       title: 'Fixture car',
       manufacturer: 'Toyota',
       model: 'Innova',
@@ -937,6 +961,27 @@ it('creates fixed fare quotations from stored prices and protects tracking data'
       .bind(quote!.id)
       .first('status'),
   ).toBe('ACCEPTED');
+  const adminBookings = await request('admin/bookings', undefined, c);
+  expect(await adminBookings.json()).toMatchObject({
+    bookings: expect.arrayContaining([
+      expect.objectContaining({
+        id: bookingId,
+        status: 'QUOTED',
+        quote_status: 'ACCEPTED',
+        quote_id: quote!.id,
+        quote_acceptance_kind: 'CUSTOMER',
+        quote_accepted_at: expect.any(Number),
+      }),
+    ]),
+  });
+  expect(
+    await env.DB.prepare(
+      'SELECT count(*) AS n FROM owner_quotation_outbox WHERE quote_id=? AND event=?',
+    )
+      .bind(quote!.id, 'ACCEPTED')
+      .first('n'),
+  ).toBe(1);
+  await Promise.allSettled(tasks);
 
   // --------------------------------------------------
   // Custom trips must not receive automatic fixed fare.
@@ -1109,6 +1154,7 @@ it('attaches additions to the authorized booking, deduplicates retries and allow
     {
       action: 'vehicle',
       id: 'fixture-addon-car',
+      registrationNumber: 'TESTCAR02',
       title: 'Fixture car',
       manufacturer: 'Toyota',
       model: 'Innova',
@@ -1394,3 +1440,324 @@ it('protects promotions, preserves order and hides disabled or unpublished offer
   expect((await get()).slides).toEqual([]);
   expect(await save(4, [])).toBe(200);
 });
+
+it('uses Apps Script for booking readiness, additions and travel film notifications without Gmail credentials', async () => {
+  const cookie = await login();
+  await env.DB.prepare(
+    'UPDATE business_settings SET configuration_ready=1,public_booking_enabled=1 WHERE id=1',
+  ).run();
+  await admin(
+    {
+      action: 'vehicle',
+      id: 'fixture-relay-car',
+      registrationNumber: 'TESTCAR03',
+      title: 'Fixture relay car',
+      manufacturer: 'Toyota',
+      model: 'Innova',
+      capacity: 6,
+      turnaround: 60,
+      active: true,
+    },
+    cookie,
+  );
+
+  const turnstileMock = globalThis.fetch;
+  Object.assign(env, {
+    MAIL_TRANSPORT: 'apps-script',
+    APPS_SCRIPT_MAIL_URL: 'https://script.google.com/macros/s/fixture/exec',
+    APPS_SCRIPT_MAIL_SECRET: 'b'.repeat(64),
+  });
+  delete env.GMAIL_CLIENT_ID;
+  delete env.GMAIL_CLIENT_SECRET;
+  delete env.GMAIL_REFRESH_TOKEN;
+  const mail: Array<{ id: string; to: string; subject: string; text: string }> =
+    [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === env.APPS_SCRIPT_MAIL_URL) {
+        const payload = JSON.parse(JSON.parse(String(init?.body)).payload);
+        mail.push(payload);
+        return Response.json({ id: payload.id, status: 'SENT' });
+      }
+      return turnstileMock(input, init);
+    }),
+  );
+  expect(await (await request('bookings/readiness')).json()).toMatchObject({
+    enabled: true,
+  });
+  const t = now();
+  const created = await request(
+    'bookings',
+    {
+      booking: {
+        customerName: 'Synthetic Traveler',
+        customerPhone: '+12025550123',
+        customerEmail: 'relay@example.test',
+        pickup: 'Fixture pickup',
+        destination: 'Fixture destination',
+        tripType: 'ONE_WAY',
+        requestedStart: t + 86400,
+        requestedEnd: t + 90000,
+        passengers: 2,
+        privacyAcknowledgedAt: t,
+        privacyPolicyVersion: '2026-12-10',
+      },
+      token: 'synthetic-turnstile-token',
+    },
+    undefined,
+    { 'Idempotency-Key': crypto.randomUUID() },
+  );
+  expect(created.status).toBe(201);
+  const { reference, trackingToken } = (await created.json()) as {
+    reference: string;
+    trackingToken: string;
+  };
+  expect(
+    (
+      await request('bookings/track', {
+        reference,
+        token: trackingToken,
+        action: 'request-addition',
+        requestId: crypto.randomUUID(),
+        details: 'Synthetic extra stop',
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request('public/modules', {
+        action: 'photo',
+        name: 'Fixture Traveler',
+        email: 'film@example.test',
+        phone: '+12025550123',
+        service: 'Travel film',
+        venue: 'Bhimtal',
+        start: t + 86400,
+        end: t + 90000,
+        notes: 'Synthetic film',
+      })
+    ).status,
+  ).toBe(200);
+  await Promise.allSettled(tasks);
+  expect(mail).toHaveLength(5);
+  expect(new Set(mail.map((item) => item.id)).size).toBe(5);
+  expect(
+    mail.filter((item) => item.subject.includes('Travel Films')),
+  ).toHaveLength(2);
+  const addition = mail.find((item) =>
+    item.subject.includes('addition request'),
+  );
+  expect(addition?.to).toBe('owner@example.test');
+  expect(addition?.text).not.toContain('Synthetic extra stop');
+  expect(
+    await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM photography_outbox WHERE status='SENT'",
+    ).first('n'),
+  ).toBe(2);
+  expect(
+    await env.DB.prepare('SELECT mail_status FROM booking_additions').first(
+      'mail_status',
+    ),
+  ).toBe('SENT');
+  const bookingId = await env.DB.prepare(
+    'SELECT id FROM bookings WHERE public_reference=?',
+  )
+    .bind(reference)
+    .first<string>('id');
+  expect(bookingId).toBeTruthy();
+  async function issue() {
+    const r = await request(
+      'admin/actions',
+      { action: 'quote', id: bookingId, totalPaise: 600000, advancePaise: 0 },
+      cookie,
+    );
+    expect(r.status).toBe(200);
+    return (await env.DB.prepare(
+      'SELECT id FROM quotations WHERE booking_id=? ORDER BY revision DESC LIMIT 1',
+    )
+      .bind(bookingId)
+      .first<string>('id'))!;
+  }
+  const declined = await issue();
+  expect(
+    (
+      await request('bookings/track', {
+        reference,
+        token: trackingToken,
+        action: 'decline',
+        quoteId: declined,
+      })
+    ).status,
+  ).toBe(200);
+  await Promise.allSettled(tasks);
+  const accepted = await issue();
+  expect(
+    (
+      await request('bookings/track', {
+        reference,
+        token: trackingToken,
+        action: 'accept',
+        quoteId: accepted,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request('bookings/track', {
+        reference,
+        token: trackingToken,
+        action: 'accept',
+        quoteId: accepted,
+      })
+    ).status,
+  ).toBe(409);
+  await Promise.allSettled(tasks);
+  const quoteAlerts = mail.filter(
+    (m) =>
+      m.to === 'owner@example.test' &&
+      m.subject.includes('Customer') &&
+      m.subject.includes('quotation'),
+  );
+  expect(quoteAlerts).toHaveLength(2);
+  expect(quoteAlerts.some((m) => m.subject.includes('declined'))).toBe(true);
+  expect(quoteAlerts.some((m) => m.subject.includes('accepted'))).toBe(true);
+  for (const m of quoteAlerts) {
+    expect(m.text).toContain('https://example.test/admin');
+    expect(m.text).toContain(reference);
+    expect(m.text).not.toContain(trackingToken);
+    expect(m.text).not.toContain('relay@example.test');
+  }
+  expect(
+    await env.DB.prepare(
+      "SELECT count(*) AS n FROM owner_quotation_outbox WHERE status='SENT'",
+    ).first('n'),
+  ).toBe(2);
+  const car = 'fixture-relay-car';
+  await admin(
+    {
+      action: 'driver',
+      id: 'fixture-driver',
+      name: 'Fixture Driver',
+      phone: '+12025550177',
+      active: true,
+    },
+    cookie,
+  );
+  await admin(
+    {
+      action: 'driver',
+      id: 'replacement-driver',
+      name: 'Replacement Driver',
+      phone: '+12025550178',
+      active: true,
+    },
+    cookie,
+  );
+
+  const stale = await request(
+    'admin/actions',
+    {
+      action: 'confirm',
+      id: bookingId,
+      quoteId: declined,
+      accepted: true,
+      vehicleId: car,
+      driverId: 'fixture-driver',
+      repositionMinutes: 0,
+    },
+    cookie,
+  );
+  expect(stale.status).toBe(409);
+  expect(
+    (
+      await request(
+        'admin/actions',
+        {
+          action: 'confirm',
+          id: bookingId,
+          quoteId: accepted,
+          accepted: false,
+          vehicleId: car,
+          repositionMinutes: 0,
+        },
+        cookie,
+      )
+    ).status,
+  ).toBe(409);
+  const confirmed = await request(
+    'admin/actions',
+    {
+      action: 'confirm',
+      id: bookingId,
+      quoteId: accepted,
+      accepted: false,
+      vehicleId: car,
+      driverId: 'fixture-driver',
+      repositionMinutes: 0,
+    },
+    cookie,
+  );
+  expect(confirmed.status).toBe(200);
+  const tracking = await request('bookings/track', {
+    reference,
+    token: trackingToken,
+  });
+  expect(tracking.status).toBe(200);
+  expect(await tracking.json()).toMatchObject({
+    data: {
+      booking: {
+        vehicle_name: 'Fixture relay car',
+        registration_number: 'TESTCAR03',
+        driver_name: 'Fixture Driver',
+        driver_phone: '+12025550177',
+      },
+    },
+  });
+  const invalid = await request('bookings/track', {
+    reference,
+    token: 'invalid-token',
+  });
+  expect(invalid.status).not.toBe(200);
+  expect(await invalid.text()).not.toContain('+12025550177');
+  expect(await (await request('catalog')).text()).not.toContain('TESTCAR03');
+  expect(await (await request('catalog')).text()).not.toContain('+12025550177');
+  expect((await request('admin/drivers')).status).toBe(401);
+  await Promise.allSettled(tasks);
+  const confirmation = mail.find(
+    (m) =>
+      m.to === 'relay@example.test' && m.subject.includes('Booking Confirmed'),
+  );
+  expect(confirmation?.text).toContain('TESTCAR03');
+  expect(confirmation?.text).toContain('Fixture Driver');
+  expect(confirmation?.text).toContain('+12025550177');
+  const replace = {
+    action: 'assign-driver',
+    id: bookingId,
+    driverId: 'replacement-driver',
+  };
+  expect((await request('admin/actions', replace, cookie)).status).toBe(200);
+  expect((await request('admin/actions', replace, cookie)).status).toBe(200);
+  await Promise.allSettled(tasks);
+  expect(
+    await env.DB.prepare(
+      "SELECT count(*) AS n FROM customer_outbox WHERE booking_id=? AND event='Driver details updated'",
+    )
+      .bind(bookingId)
+      .first('n'),
+  ).toBe(1);
+  const updated = mail.filter(
+    (m) =>
+      m.to === 'relay@example.test' &&
+      m.subject.includes('Driver Details Updated'),
+  );
+  expect(updated).toHaveLength(1);
+  expect(updated[0]?.text).toContain('+12025550178');
+
+  expect(
+    await env.DB.prepare('SELECT status FROM bookings WHERE id=?')
+      .bind(bookingId)
+      .first('status'),
+  ).toBe('CONFIRMED');
+  await Promise.allSettled(tasks);
+}, 30000);

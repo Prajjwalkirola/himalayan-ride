@@ -9,6 +9,13 @@ export default defineConfig({
     ...(process.env.HIMALAYAN_BROWSER_CHANNEL
       ? { channel: process.env.HIMALAYAN_BROWSER_CHANNEL }
       : {}),
+    ...(process.env.HIMALAYAN_BROWSER_EXECUTABLE
+      ? {
+          launchOptions: {
+            executablePath: process.env.HIMALAYAN_BROWSER_EXECUTABLE,
+          },
+        }
+      : {}),
     trace: 'retain-on-failure',
   },
   webServer: [

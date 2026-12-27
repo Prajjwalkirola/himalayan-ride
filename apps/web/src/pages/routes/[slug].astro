@@ -11,12 +11,18 @@ export function getStaticPaths() {
 }
 
 const { place } = Astro.props;
+const local = place.slug === 'bhimtal' || place.slug === 'nainital';
+const routeTitle = local
+  ? `${place.name} Taxi & Local Sightseeing`
+  : `Taxi to ${place.name} from Bhimtal & Nainital`;
 ---
 
 <Page
-  title={`${place.name} rides`}
+  title={routeTitle}
+  seoDescription={`Plan a driver-operated taxi trip for ${place.name} with Laadli Travels. ${place.description}`}
   description={place.description}
   parent={{ label: 'Popular routes', href: '/routes' }}
+  image={`/images/${place.slug}-wide.webp`}
 >
   <div class="route-detail">
     {
@@ -31,6 +37,10 @@ const { place } = Astro.props;
             alt={place.alt}
             decoding="async"
           />
+          <figcaption>
+            <a href={place.source}>Original photograph</a> by {place.author} ·{' '}
+            <a href={place.licenseUrl}>{place.license}</a>
+          </figcaption>
         </figure>
       )
     }

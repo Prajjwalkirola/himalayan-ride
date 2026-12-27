@@ -214,6 +214,7 @@ export async function customerRequest(env: MailBindings, request: Request) {
   }
 
   // 9. Process quotation acceptance or decline.
+  let quotationResponseQueued = false;
 
   if (input.action === 'accept' || input.action === 'decline') {
     if (
@@ -282,6 +283,7 @@ export async function customerRequest(env: MailBindings, request: Request) {
         error: 'Quotation no longer available. Refresh the page.',
       };
     }
+    quotationResponseQueued = true;
   }
 
   // 10. Retrieve the latest quotation.
@@ -325,7 +327,29 @@ export async function customerRequest(env: MailBindings, request: Request) {
 
   const schedule = await env.DB.prepare(
     'SELECT scheduled_end,actual_completion FROM vehicle_schedule WHERE booking_id=?',
-  ).bind(booking.id).first<{ scheduled_end: number; actual_completion: number | null }>();
+  )
+    .bind(booking.id)
+    .first<{ scheduled_end: number; actual_completion: number | null }>();
+  const assignment = await env.DB.prepare(
+    `
+    SELECT v.display_name AS vehicle_name,
+      coalesce(d.registration_number, CASE WHEN b.status IN ('CONFIRMED','IN_PROGRESS') THEN v.registration_number END) AS registration_number,
+      CASE WHEN b.status IN ('CONFIRMED','IN_PROGRESS') THEN d.driver_name END AS driver_name,
+      CASE WHEN b.status IN ('CONFIRMED','IN_PROGRESS') THEN d.driver_phone END AS driver_phone
+    FROM bookings b JOIN vehicles v ON v.id=b.vehicle_id
+    LEFT JOIN booking_driver_details d ON d.booking_id=b.id
+    WHERE b.id=? AND b.status IN ('CONFIRMED','IN_PROGRESS','COMPLETED')
+      AND b.tracking_token_hash=? AND b.tracking_expires_at>unixepoch()
+      AND (b.retention_eligible_at IS NULL OR b.retention_eligible_at>unixepoch())
+  `,
+  )
+    .bind(booking.id, booking.tracking_token_hash)
+    .first<{
+      vehicle_name: string;
+      registration_number: string | null;
+      driver_name: string | null;
+      driver_phone: string | null;
+    }>();
   const publicBooking = {
     public_reference: booking.public_reference,
     status: booking.status,
@@ -336,12 +360,17 @@ export async function customerRequest(env: MailBindings, request: Request) {
     scheduled_end: schedule?.scheduled_end ?? booking.requested_end,
     actual_completion: schedule?.actual_completion ?? null,
     passengers: booking.passengers,
+    vehicle_name: assignment?.vehicle_name ?? null,
+    registration_number: assignment?.registration_number ?? null,
+    driver_name: assignment?.driver_name ?? null,
+    driver_phone: assignment?.driver_phone ?? null,
   };
 
   const additions = await bookingAdditions(env.DB, booking.id);
   return {
     status: 200 as const,
     additionQueued,
+    quotationResponseQueued,
     data: {
       booking: publicBooking,
       quote,

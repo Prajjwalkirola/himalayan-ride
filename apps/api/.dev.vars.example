@@ -4,6 +4,12 @@ GMAIL_CLIENT_SECRET=
 GMAIL_REFRESH_TOKEN=
 OWNER_NOTIFICATION_EMAIL=
 
+# Public contact information shown in transactional email. Match apps/web/.env.
+PUBLIC_BUSINESS_PHONE=
+PUBLIC_BUSINESS_EMAIL=
+# Required only for Gmail API mode: the mailbox authorized by its refresh token.
+MAIL_FROM_EMAIL=
+
 TURNSTILE_SECRET_KEY=
 TURNSTILE_HOSTNAME=
 CUSTOMER_TRACKING_SECRET=
@@ -13,3 +19,9 @@ CUSTOMER_SITE_URL=http://127.0.0.1:4321
 IMAGEKIT_PUBLIC_KEY=
 IMAGEKIT_PRIVATE_KEY=
 IMAGEKIT_URL_ENDPOINT=
+
+# Optional Apps Script relay. Missing MAIL_TRANSPORT keeps Gmail API behavior.
+# Select apps-script only after a separate development relay is configured.
+MAIL_TRANSPORT=gmail
+APPS_SCRIPT_MAIL_URL=
+APPS_SCRIPT_MAIL_SECRET=

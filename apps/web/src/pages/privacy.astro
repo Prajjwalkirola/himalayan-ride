@@ -5,7 +5,7 @@ const sections = [
   { id: 'overview', label: 'About this policy' },
   { id: 'collection', label: 'Information we collect' },
   { id: 'purposes', label: 'How we use information' },
-  { id: 'google', label: 'Google and Gmail API' },
+  { id: 'google', label: 'Google email services' },
   { id: 'sharing', label: 'Sharing and service providers' },
   { id: 'storage', label: 'Storage and security' },
   { id: 'retention', label: 'Retention and deletion' },
@@ -110,25 +110,35 @@ const sections = [
   </section>
 
   <section id="google">
-    <h2>Google OAuth and Gmail API</h2>
+    <h2>Google email delivery and authorization</h2>
     <p>
-      Laadli Travels uses Google OAuth 2.0 and the Gmail API to send
+      Laadli Travels uses an owner-authorized Google email service to send
       service-related emails from a Gmail account authorized by the business
-      owner. The requested Gmail permission is <code
+      owner. When the Gmail API transport is enabled, its permission is <code
         >https://www.googleapis.com/auth/gmail.send</code
       >. This permission is used to send messages on behalf of the authorized
       sender.
     </p>
     <h3>Data accessed and actions performed</h3>
     <p>
-      Our backend exchanges the sender's OAuth refresh token for an access token
-      and submits outgoing email messages to Gmail. It receives the result of
-      the sending request to determine whether delivery was accepted for
-      processing or needs retrying. We do not use this permission to read inbox
-      messages, search mail, download attachments, access contacts, modify or
-      delete existing messages, or access customers' Google accounts. Customer
-      email addresses come from the details customers provide to Laadli Travels,
-      not from a Google account connection.
+      In Gmail API mode, our backend exchanges the sender's OAuth refresh token
+      for an access token and submits outgoing email messages to Gmail. It
+      receives the result of the sending request to determine whether delivery
+      was accepted for processing or needs retrying. We do not use this
+      permission to read inbox messages, search mail, download attachments,
+      access contacts, modify or delete existing messages, or access customers'
+      Google accounts. Customer email addresses come from the details customers
+      provide to Laadli Travels, not from a Google account connection.
+    </p>
+    <p>
+      Alternatively, our backend may submit outgoing messages to a Google Apps
+      Script deployed by our business mailbox owner. This uses the send-only
+      <code>https://www.googleapis.com/auth/script.send_mail</code> permission. The
+      relay receives the recipient address and message content, verifies a signed
+      server-to-server request and sends the email. It retains opaque delivery identifiers
+      and outcomes for approximately 30 days to prevent unintended duplicate sends;
+      it does not retain message bodies or addresses in its delivery log. Customers
+      do not authorize any Google permissions.
     </p>
     <h3>How Google data is used, stored and shared</h3>
     <p>
@@ -141,15 +151,16 @@ const sections = [
       account mailbox contents are not imported into our booking database.
     </p>
     <p>
-      OAuth credentials, including the authorized sender's refresh token, are
-      held in protected backend secret configuration rather than public website
-      code. Access tokens are obtained when needed to send emails. The refresh
-      token is retained while the email integration is authorized and needed; it
-      can be revoked and removed or replaced by the operator. We do not sell,
-      disclose for advertising or otherwise repurpose Google API data. Any
-      transfer of Google API data is limited to operating the authorized
-      service, with appropriate consent, security, or legal requirements, in
-      accordance with Google's rules.
+      When used, OAuth credentials, including the authorized sender's refresh
+      token, are held in protected backend secret configuration rather than
+      public website code. Access tokens are obtained when needed to send
+      emails. The refresh token is retained while the email integration is
+      authorized and needed; it can be revoked and removed or replaced by the
+      operator. We do not sell, disclose for advertising or otherwise repurpose
+      Google API data. The Apps Script signing secret is stored in protected
+      server and script configuration. Any transfer of Google API data is
+      limited to operating the authorized service, with appropriate consent,
+      security, or legal requirements, in accordance with Google's rules.
     </p>
     <h3>Limited Use and revoking access</h3>
     <p>
@@ -192,8 +203,8 @@ const sections = [
         >.
       </li>
       <li>
-        <strong>Google:</strong> OAuth authorization and Gmail transactional email
-        delivery, as described above.
+        <strong>Google:</strong> Owner-authorized Gmail API or Apps Script transactional
+        email delivery, as described above.
       </li>
       <li>
         <strong>ImageKit:</strong> storage and delivery of website media and published

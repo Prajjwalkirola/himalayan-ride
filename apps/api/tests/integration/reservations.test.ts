@@ -11,8 +11,14 @@ import {
   listRetentionCandidates,
   transitionBooking,
 } from '../../src/domain/bookings';
+import {
+  driverAssignment,
+  driverAvailability,
+  blockDriver,
+} from '../../src/domain/driver-details';
 import { utcNow } from '../../src/domain/errors';
 import { getFleetCalendar } from '../../src/domain/fleet-calendar';
+import { getAssignmentAvailability } from '../../src/domain/assignment-availability';
 import app from '../../src/index';
 import {
   getOfflineAdvanceStatus,
@@ -94,6 +100,16 @@ async function useFixture() {
       4,
       'VERIFIED',
       'ACTIVE',
+    )
+    .run();
+  await db
+    .prepare('UPDATE vehicles SET registration_number=? WHERE id=?')
+    .bind(
+      id
+        .replace(/[^a-f0-9]/gi, '')
+        .slice(-16)
+        .toUpperCase(),
+      id,
     )
     .run();
   return { vehicleId: id, ownerId };
@@ -1417,4 +1433,195 @@ it('does not disclose the fleet calendar to anonymous callers', async () => {
   });
   expect(result.status).toBe(401);
   expect(await result.text()).not.toContain('Fixture vehicle');
+});
+
+it('locks conflicting admin assignment options independently and recalculates repositioning', async () => {
+  const occupied = await useFixture();
+  const free = await useFixture();
+  const repositionConflict = await useFixture();
+  const tooSmall = await useFixture();
+  const maintenance = await useFixture();
+  const booking = await quotedBooking();
+  await block(occupied.vehicleId, start, end, 'MAINTENANCE');
+  const policy = await getPolicy(db);
+  const near = end + 60 * policy.defaultTurnaroundMinutes + 120;
+  await block(repositionConflict.vehicleId, near, near + 3600);
+  await db
+    .prepare(
+      'UPDATE vehicles SET registered_seats=3,passenger_capacity=2 WHERE id=?',
+    )
+    .bind(tooSmall.vehicleId)
+    .run();
+  await db
+    .prepare("UPDATE vehicles SET status='MAINTENANCE' WHERE id=?")
+    .bind(maintenance.vehicleId)
+    .run();
+  const first = await getAssignmentAvailability(db, booking.bookingId, 0);
+  const statuses = Object.fromEntries(
+    first.vehicles.map((v) => [v.id, v.status]),
+  );
+  expect(statuses[occupied.vehicleId]).toBe('UNAVAILABLE');
+  expect(statuses[free.vehicleId]).toBe('AVAILABLE_FOR_REQUEST');
+  expect(statuses[repositionConflict.vehicleId]).toBe('AVAILABLE_FOR_REQUEST');
+  expect(statuses[tooSmall.vehicleId]).toBe('CAPACITY_EXCEEDED');
+  expect(statuses[maintenance.vehicleId]).toBe('MAINTENANCE');
+  const later = await getAssignmentAvailability(db, booking.bookingId, 5);
+  expect(
+    later.vehicles.find((v) => v.id === repositionConflict.vehicleId)?.status,
+  ).toBe('UNAVAILABLE');
+  await expect(
+    getAssignmentAvailability(db, booking.bookingId, -1),
+  ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  const path =
+    '/api/v1/admin/assignment-availability?bookingId=' +
+    encodeURIComponent(booking.bookingId) +
+    '&repositionMinutes=0';
+  expect((await app.request(path, {}, { DB: db })).status).toBe(401);
+  // A current, authenticated owner may call the read-only endpoint.
+  await db
+    .prepare(
+      "INSERT INTO owner_accounts(id,login_identifier,status,external_identity) VALUES ('himalayan-owner','assignment-owner','ACTIVE','test:assignment-owner') ON CONFLICT(id) DO UPDATE SET status='ACTIVE'",
+    )
+    .run();
+  const token = 'b'.repeat(64);
+  const digest = Buffer.from(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)),
+  ).toString('hex');
+  await db
+    .prepare(
+      'INSERT INTO admin_sessions (id, owner_id, token_hash, expires_at) VALUES (?,?,?,?)',
+    )
+    .bind('assignment-session', 'himalayan-owner', digest, now + 3600)
+    .run();
+  const result = await app.request(
+    path,
+    { headers: { Cookie: 'hr_session=' + token } },
+    { DB: db },
+  );
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({
+    vehicles: expect.arrayContaining([
+      expect.objectContaining({
+        id: occupied.vehicleId,
+        name: 'Fixture vehicle',
+        status: 'UNAVAILABLE',
+      }),
+      expect.objectContaining({
+        id: free.vehicleId,
+        name: 'Fixture vehicle',
+        status: 'AVAILABLE_FOR_REQUEST',
+      }),
+    ]),
+  });
+  // A vehicle is not reserved merely by previewing it.
+  expect(await count('vehicle_reservations', booking.bookingId)).toBe(0);
+});
+
+it('prevents independent driver double-booking across vehicles, blocks and extensions; releases after completion/cancellation', async () => {
+  const car1 = await useFixture(),
+    car2 = await useFixture();
+  const d1 = 'driver-' + crypto.randomUUID(),
+    d2 = 'driver-' + crypto.randomUUID();
+  await db.batch([
+    db
+      .prepare('INSERT INTO drivers(id,name,phone) VALUES(?,?,?)')
+      .bind(d1, 'Fixture Driver One', '+12025550171'),
+    db
+      .prepare('INSERT INTO drivers(id,name,phone) VALUES(?,?,?)')
+      .bind(d2, 'Fixture Driver Two', '+12025550172'),
+  ]);
+  const booking1 = await quotedBooking(),
+    booking2 = await quotedBooking();
+  const driver1 = await driverAssignment(db, d1, car1.vehicleId);
+  await confirmBooking(
+    db,
+    { ...car1, ...booking1, repositionMinutes: 0, driver: driver1 },
+    operationKey(),
+  );
+  await expect(
+    confirmBooking(
+      db,
+      {
+        ...car2,
+        ...booking2,
+        repositionMinutes: 0,
+        driver: await driverAssignment(db, d1, car2.vehicleId),
+      },
+      operationKey(),
+    ),
+  ).rejects.toMatchObject({ code: 'DRIVER_CONFLICT' });
+  await expectUnconfirmed(booking2.bookingId);
+  expect(
+    await driverAvailability(db, start, returns, booking2.bookingId),
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: d1, status: 'UNAVAILABLE' }),
+      expect.objectContaining({ id: d2, status: 'AVAILABLE' }),
+    ]),
+  );
+  await expect(
+    blockDriver(db, { driverId: d1, start, end }),
+  ).rejects.toMatchObject({ code: 'DRIVER_CONFLICT' });
+  await blockDriver(db, {
+    driverId: d2,
+    start: returns + 60,
+    end: returns + 3600,
+  });
+  await confirmBooking(
+    db,
+    {
+      ...car2,
+      ...booking2,
+      repositionMinutes: 0,
+      driver: await driverAssignment(db, d2, car2.vehicleId),
+    },
+    operationKey(),
+  );
+  await expect(
+    extendBooking(db, {
+      bookingId: booking2.bookingId,
+      ownerId,
+      expectedEnd: end,
+      newEnd: end + 120,
+    }),
+  ).rejects.toMatchObject({ code: 'DRIVER_CONFLICT' });
+  await transitionBooking(
+    db,
+    {
+      id: booking1.bookingId,
+      expectedVersion: 2,
+      to: 'IN_PROGRESS',
+      actor: activeOwner,
+    },
+    start,
+  );
+  await transitionBooking(
+    db,
+    {
+      id: booking1.bookingId,
+      expectedVersion: 3,
+      to: 'COMPLETED',
+      actor: activeOwner,
+    },
+    start + 600,
+  );
+  expect(
+    await driverAvailability(db, start + 4200, returns, booking2.bookingId),
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: d1, status: 'AVAILABLE' }),
+    ]),
+  );
+  await transitionBooking(db, {
+    id: booking2.bookingId,
+    expectedVersion: 2,
+    to: 'CANCELLED',
+    actor: activeOwner,
+    reason: 'Fixture cancellation',
+  });
+  expect(await driverAvailability(db, start, end, 'other')).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: d2, status: 'AVAILABLE' }),
+    ]),
+  );
 });

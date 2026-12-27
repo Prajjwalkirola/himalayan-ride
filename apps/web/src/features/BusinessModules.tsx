@@ -4,6 +4,9 @@ type Row = {
   id?: string;
   booking_id?: string;
   display_name?: string;
+  registration_number?: string;
+  preferred_driver_id?: string;
+  active?: number;
   manufacturer?: string;
   model?: string;
   status?: string;
@@ -41,6 +44,7 @@ type Row = {
 
 type AdminData = {
   vehicles?: Row[];
+  drivers?: Row[];
   packages?: Row[];
   photos?: Row[];
   reviews?: Row[];
@@ -318,6 +322,36 @@ export function AdminModules({ mode }: { mode: string }) {
       setBusy(false);
     }
   }
+  const identity = (r: Row) => (
+    <>
+      <label>
+        Vehicle registration number
+        <input
+          name="registrationNumber"
+          required
+          minLength={5}
+          maxLength={22}
+          defaultValue={r.registration_number}
+          placeholder="e.g. UK04AB1234"
+        />
+      </label>
+      <label>
+        Preferred driver
+        <select
+          name="preferredDriverId"
+          defaultValue={r.preferred_driver_id ?? ''}
+        >
+          <option value="">Select later</option>
+          {(data.drivers ?? []).map((d) => (
+            <option disabled={d.active !== 1} key={d.id} value={d.id}>
+              {d.name} · {d.phone}
+              {d.active !== 1 ? ' (Inactive)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
   const vehicle = (r: Row) => (
     <form
       className="owner-card owner-grid"
@@ -336,6 +370,7 @@ export function AdminModules({ mode }: { mode: string }) {
       }}
     >
       <h3>{r.id ? 'Edit vehicle' : 'Add vehicle'}</h3>
+      {!r.id && identity(r)}
       <label>
         Display name
         <input name="title" defaultValue={r.display_name} required />
@@ -593,7 +628,31 @@ export function AdminModules({ mode }: { mode: string }) {
           {mode === 'Vehicles' && (
             <>
               {vehicle({})}
-              {(data.vehicles || []).map(vehicle)}
+              {(data.vehicles || []).map((r) => (
+                <section key={r.id}>
+                  <form
+                    className="owner-card owner-grid"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void save({
+                        ...fields(e),
+                        action: 'vehicle-identity',
+                        id: r.id,
+                      });
+                    }}
+                  >
+                    <h3>
+                      {r.display_name} ·{' '}
+                      {r.registration_number ?? 'Registration required'}
+                    </h3>
+                    {identity(r)}
+                    <button className="button button-gold" disabled={busy}>
+                      Save registration and preferred driver
+                    </button>
+                  </form>
+                  {vehicle(r)}
+                </section>
+              ))}
             </>
           )}
           {mode === 'Packages' && (

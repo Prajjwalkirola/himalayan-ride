@@ -5,6 +5,7 @@ import {
   timestampSchema,
 } from '@himalayan/validation/reservation';
 import { planTrip } from './availability';
+import { type DriverDetails } from './driver-details';
 import { DomainError, readOrWrite, utcNow } from './errors';
 import { idempotentWrite } from './idempotency';
 
@@ -72,12 +73,14 @@ export async function confirmBooking(
     ownerId: string;
     repositionMinutes: number | null;
     category?: BookingKind;
+    driver?: DriverDetails;
   },
   key: string,
   now = utcNow(),
 ) {
   validOwner(input.ownerId);
   const category = input.category ?? 'WEBSITE';
+  const driver = input.driver ?? null;
   if (
     ![input.bookingId, input.quotationId, input.vehicleId].every(
       (id) => idSchema.safeParse(id).success,
@@ -101,6 +104,9 @@ export async function confirmBooking(
       input.ownerId,
       input.repositionMinutes,
       category,
+      ...(driver
+        ? [driver.id, driver.name, driver.phone, driver.registration_number]
+        : []),
     ],
     now,
     async (id) => {
@@ -142,6 +148,21 @@ export async function confirmBooking(
           },
           now,
         ),
+        ...(driver
+          ? [
+              db
+                .prepare(
+                  'INSERT INTO booking_driver_details(booking_id,driver_id,driver_name,driver_phone,registration_number) VALUES (?,?,?,?,?)',
+                )
+                .bind(
+                  input.bookingId,
+                  driver.id,
+                  driver.name,
+                  driver.phone,
+                  driver.registration_number,
+                ),
+            ]
+          : []),
       ];
     },
   );

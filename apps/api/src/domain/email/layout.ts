@@ -396,15 +396,17 @@ export function renderEmail(
                   We're here to help.
                 </p>
 
-                <p style="
-                  font-size:13px;
-                  line-height:1.8;
-                  margin:0;
-                ">
-                  ${e(brand.phone)}
-                </p>
+                ${
+                  brand.phone
+                    ? `<p style="font-size:13px;line-height:1.8;margin:0;">
+                  <a href="tel:${e(brand.phone)}" style="color:${colors.navy};text-decoration:none;">${e(brand.phone)}</a>
+                </p>`
+                    : ''
+                }
 
-                <p style="
+                ${
+                  brand.replyTo
+                    ? `<p style="
                   font-size:13px;
                   line-height:1.8;
                   margin:4px 0;
@@ -418,7 +420,10 @@ export function renderEmail(
                   >
                     ${e(brand.replyTo)}
                   </a>
-                </p>
+                </p>`
+                    : ''
+                }
+                ${!brand.phone && !brand.replyTo && website ? `<p><a href="${e(website)}">Visit our website</a></p>` : ''}
 
               </div>
 

@@ -15,6 +15,8 @@ type Slot = {
 type Vehicle = {
   id: string;
   display_name: string;
+  registration_number?: string | null;
+  preferred_driver_name?: string | null;
   currentStatus: string;
   passenger_capacity: number | null;
   current_id: string | null;
@@ -121,7 +123,8 @@ export function FleetCalendar({ refreshSignal }: { refreshSignal: unknown }) {
               <option value="">All vehicles</option>
               {data.vehicles.map((v) => (
                 <option value={v.id} key={v.id}>
-                  {v.display_name} · {v.id}
+                  {v.display_name} ·{' '}
+                  {v.registration_number ?? 'Registration missing'}
                 </option>
               ))}
             </select>
@@ -133,7 +136,13 @@ export function FleetCalendar({ refreshSignal }: { refreshSignal: unknown }) {
             <article className="owner-card fleet-vehicle" key={v.id}>
               <div className="owner-toolbar">
                 <div>
-                  <h3>{v.display_name}</h3>
+                  <h3>
+                    {v.display_name} ·{' '}
+                    {v.registration_number ?? 'Registration missing'}
+                  </h3>
+                  {v.preferred_driver_name && (
+                    <small>Preferred driver: {v.preferred_driver_name}</small>
+                  )}
                   <small>
                     Vehicle ID: {v.id} · {v.passenger_capacity ?? '—'}{' '}
                     passengers

@@ -7,28 +7,26 @@ import type {
 } from './types';
 
 import { formatCurrency, formatDateTime, safeUrl } from './utils';
+import { publicContact, type MailConfiguration } from './transport';
 
 // ======================================================
 // BUSINESS BRANDING
 // ======================================================
 
-export const LAADLI_BRAND: EmailBrand = {
-  name: 'Laadli Travels',
-  tagline: 'Explore the Himalayas with us',
-
-  senderName: 'Laadli Travels | Reservations',
-
-  senderEmail: 'himalyangobooking@gmail.com',
-  replyTo: 'himalyangobooking@gmail.com',
-
-  phone: '+91 95204 69836',
-
-  website: 'https://laadlitravels.pages.dev',
-
-  logoUrl: 'https://laadlitravels.pages.dev/images/email-brand.png',
-
-  location: 'Bhimtal · Nainital · Uttarakhand',
-};
+export function emailBrand(env: MailConfiguration): EmailBrand {
+  const contact = publicContact(env);
+  return {
+    name: 'Laadli Travels',
+    tagline: 'Explore the Himalayas with us',
+    senderName: 'Laadli Travels | Reservations',
+    senderEmail: env.MAIL_FROM_EMAIL ?? '',
+    replyTo: contact.email,
+    phone: contact.phone,
+    website: 'https://laadlitravels.pages.dev',
+    logoUrl: 'https://laadlitravels.pages.dev/images/email-brand.png',
+    location: 'Bhimtal · Nainital · Uttarakhand',
+  };
+}
 
 // ======================================================
 // EVENT NORMALIZATION
@@ -56,6 +54,9 @@ export function normalizeEmailEvent(event: string): EmailEvent {
     case 'CONFIRMED':
     case 'BOOKING_CONFIRMED':
       return 'BOOKING_CONFIRMED';
+
+    case 'DRIVER_DETAILS_UPDATED':
+      return 'DRIVER_DETAILS_UPDATED';
 
     case 'PAYMENT_RECEIVED':
     case 'PAYMENT_RECORDED':
@@ -140,6 +141,20 @@ export function createEmailTemplate(
   booking: EmailBooking,
 ): EmailTemplate {
   const details = bookingDetails(booking);
+  if (
+    ['BOOKING_CONFIRMED', 'DRIVER_DETAILS_UPDATED'].includes(event) &&
+    ['CONFIRMED', 'IN_PROGRESS'].includes(booking.status)
+  ) {
+    if (booking.registrationNumber)
+      details.push({
+        label: 'Vehicle registration',
+        value: booking.registrationNumber,
+      });
+    if (booking.driverName)
+      details.push({ label: 'Driver', value: booking.driverName });
+    if (booking.driverPhone)
+      details.push({ label: 'Driver phone', value: booking.driverPhone });
+  }
 
   const trackingLink = safeUrl(booking.trackingLink);
 
@@ -248,6 +263,16 @@ export function createEmailTemplate(
     // --------------------------------------------------
 
     case 'BOOKING_CONFIRMED':
+      if (booking.totalPaise !== undefined)
+        details.push({
+          label: 'Confirmed fare',
+          value: formatCurrency(booking.totalPaise),
+        });
+      if (booking.advancePaise !== undefined)
+        details.push({
+          label: 'Requested advance',
+          value: formatCurrency(booking.advancePaise),
+        });
       return {
         ...common,
 
@@ -263,6 +288,18 @@ export function createEmailTemplate(
         statusLabel: 'Confirmed',
         statusColor: '#258353',
 
+        buttonLabel: 'View My Booking',
+      };
+
+    case 'DRIVER_DETAILS_UPDATED':
+      return {
+        ...common,
+        subject: `Driver Details Updated - Laadli Travels | ${reference}`,
+        heading: 'Your Driver Details Have Been Updated',
+        message:
+          'Please use the updated vehicle and driver contact details for your trip. You can also view the latest information in your private booking page.',
+        statusLabel: 'Driver details updated',
+        statusColor: '#258353',
         buttonLabel: 'View My Booking',
       };
 

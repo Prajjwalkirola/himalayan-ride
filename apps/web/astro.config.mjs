@@ -9,8 +9,7 @@ const localEnv = existsSync('.env')
   ? parseEnv(readFileSync('.env', 'utf8'))
   : {};
 
-const PUBLIC_SITE_URL =
-  process.env.PUBLIC_SITE_URL ?? localEnv.PUBLIC_SITE_URL;
+const PUBLIC_SITE_URL = process.env.PUBLIC_SITE_URL ?? localEnv.PUBLIC_SITE_URL;
 
 const API_LOCAL_ORIGIN =
   process.env.API_LOCAL_ORIGIN ?? localEnv.API_LOCAL_ORIGIN;

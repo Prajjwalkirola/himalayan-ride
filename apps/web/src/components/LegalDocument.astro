@@ -8,7 +8,9 @@ interface Props {
   sections: { id: string; label: string }[];
 }
 const { title, description, sections } = Astro.props;
-const currentPath = Astro.url.pathname.replace(/\/$/, '').replace(/\.html$/, '');
+const currentPath = Astro.url.pathname
+  .replace(/\/$/, '')
+  .replace(/\.html$/, '');
 const policies = [
   { href: '/privacy', label: 'Privacy policy' },
   { href: '/terms', label: 'Terms of service' },
@@ -46,7 +48,9 @@ const policies = [
               aria-current={currentPath === href ? 'page' : undefined}
             >
               <span>{label}</span>
-              <span class="legal-policy-arrow" aria-hidden="true">›</span>
+              <span class="legal-policy-arrow" aria-hidden="true">
+                ›
+              </span>
             </a>
           ))
         }
@@ -76,7 +80,8 @@ const policies = [
           {
             business.phone && (
               <li>
-                Phone: <a href={`tel:${business.phone}`}>
+                Phone:{' '}
+                <a href={`tel:${business.phone}`}>
                   {business.phone.replace(/^(\+91)(\d{5})(\d{5})$/, '$1 $2 $3')}
                 </a>
               </li>
@@ -145,7 +150,9 @@ const policies = [
     line-height: 1.45;
     color: #344b58;
     text-decoration: none;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
   }
   .legal-section-link {
     grid-template-columns: 2ch minmax(0, 1fr);

@@ -1,5 +1,7 @@
 # Himalayan Ride
 
+For the December 27 SEO update, current verification results and safe upgrade instructions, see [SEO-REVIEW.md](SEO-REVIEW.md). The historical phase notes below do not supersede that review.
+
 Himalayan Ride is a private, driver-operated travel service based in Bhimtal and Nainital. Phase 2 adds an internal D1 booking, quote, reservation, offline payment and outbox foundation alongside the static customer site and browser-only trip draft. Public booking, inquiry submission, tracking, owner sign-in and email delivery are later phases.
 
 ## Local development
