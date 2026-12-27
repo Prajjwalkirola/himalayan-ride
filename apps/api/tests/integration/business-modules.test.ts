@@ -3,7 +3,11 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { pbkdf2Sync } from 'node:crypto';
 
 import app from '../../src/index';
-import { deliverBookingAdditionNotifications } from '../../src/domain/notifications';
+import { transitionBooking } from '../../src/domain/bookings';
+import {
+  deliverBookingAdditionNotifications,
+  deliverCustomerNotifications,
+} from '../../src/domain/notifications';
 
 import { migrate, newLocalDatabase } from './local-d1';
 
@@ -1088,6 +1092,7 @@ it('creates fixed fare quotations from stored prices and protects tracking data'
           token,
           rating: 5,
           body: 'Fixture review',
+          publishConsent: true,
         },
       )
     ).status,
@@ -1759,5 +1764,271 @@ it('uses Apps Script for booking readiness, additions and travel film notificati
       .bind(bookingId)
       .first('status'),
   ).toBe('CONFIRMED');
+  const trip = await env.DB.prepare(
+    'SELECT version,requested_start FROM bookings WHERE id=?',
+  )
+    .bind(bookingId)
+    .first<{ version: number; requested_start: number }>();
+  expect(trip).toBeTruthy();
+  const actor = { category: 'OWNER' as const, id: 'himalayan-owner' };
+  await transitionBooking(
+    env.DB,
+    {
+      id: bookingId!,
+      expectedVersion: trip!.version,
+      to: 'IN_PROGRESS',
+      actor,
+    },
+    trip!.requested_start,
+  );
+  await transitionBooking(
+    env.DB,
+    {
+      id: bookingId!,
+      expectedVersion: trip!.version + 1,
+      to: 'COMPLETED',
+      actor,
+    },
+    trip!.requested_start + 120,
+  );
+  await deliverCustomerNotifications(env);
+  const feedback = mail.find(
+    (m) =>
+      m.to === 'relay@example.test' &&
+      m.subject.includes('Thank You for Travelling'),
+  );
+  expect(feedback).toBeTruthy();
+  const review = {
+    action: 'review',
+    reference,
+    token: trackingToken,
+    rating: 5,
+    body: 'Fixture completed trip',
+    publishConsent: true,
+  };
+  expect(
+    (await request('public/modules', { ...review, publishConsent: false }))
+      .status,
+  ).not.toBe(200);
+  expect((await request('public/modules', review)).status).toBe(200);
+  expect((await request('public/modules', review)).status).not.toBe(200);
+  expect(
+    await (
+      await request('bookings/track', { reference, token: trackingToken })
+    ).json(),
+  ).toMatchObject({ data: { reviewStatus: 'SUBMITTED' } });
+  expect(await (await request('reviews')).json()).toEqual({ reviews: [] });
+  expect(
+    (
+      await request('admin/modules', {
+        action: 'review-publish',
+        id: bookingId,
+        published: true,
+      })
+    ).status,
+  ).toBe(401);
+  await admin(
+    { action: 'review-publish', id: bookingId, published: true },
+    cookie,
+  );
+  expect(await (await request('reviews')).json()).toEqual({
+    reviews: [{ rating: 5, body: 'Fixture completed trip' }],
+  });
+  expect(
+    await (
+      await request('bookings/track', { reference, token: trackingToken })
+    ).json(),
+  ).toMatchObject({ data: { reviewStatus: 'PUBLISHED' } });
+  await admin(
+    { action: 'review-publish', id: bookingId, published: false },
+    cookie,
+  );
+  expect(await (await request('reviews')).json()).toEqual({ reviews: [] });
   await Promise.allSettled(tasks);
+}, 30000);
+
+it('keeps published vehicle photos separate from the photography portfolio and hides inactive or unpublished images', async () => {
+  const c = await login();
+  const car = {
+    action: 'vehicle',
+    id: 'gallery-fixture-car',
+    title: 'Fixture gallery car',
+    manufacturer: 'Toyota',
+    model: 'Innova',
+    capacity: 6,
+    turnaround: 60,
+    active: true,
+    registrationNumber: 'TESTGAL01',
+  };
+  await admin(car, c);
+  const album = {
+    action: 'CREATE_ALBUM',
+    title: 'Fleet cover',
+    description: 'Fixture approved AC and luggage space',
+    category: 'OTHER',
+    vehicleId: car.id,
+    vehicleAc: 'AVAILABLE',
+    vehicleLuggage: '2 large suitcases',
+  };
+  expect((await request('admin/portfolio', album)).status).toBe(401);
+  expect(
+    (await request('admin/portfolio', { ...album, vehicleAc: 'UNVERIFIED' }, c))
+      .status,
+  ).toBe(400);
+  expect(
+    (
+      await request(
+        'admin/portfolio',
+        { ...album, vehicleLuggage: 'x'.repeat(121) },
+        c,
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    (await request('admin/portfolio', { ...album, vehicleId: null }, c)).status,
+  ).toBe(400);
+  const created = await request('admin/portfolio', album, c);
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  expect((await request('admin/portfolio', album, c)).status).toBe(409);
+  const pic = crypto.randomUUID();
+  const interior = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO portfolio_photos(id,album_id,imagekit_file_id,imagekit_path,title,alt_text,size_bytes,width,height,status,published) VALUES(?,?,?,?,?,?,?,?,?,'READY',1)",
+  )
+    .bind(
+      pic,
+      id,
+      'fixture-file',
+      '/fixtures/gallery.webp',
+      'Exterior',
+      'Fixture exterior',
+      128,
+      100,
+      80,
+    )
+    .run();
+  await env.DB.prepare(
+    "INSERT INTO portfolio_photos(id,album_id,imagekit_file_id,imagekit_path,title,alt_text,size_bytes,width,height,status,published,sort_order) VALUES(?,?,?,?,?,?,?,?,?,'READY',1,1)",
+  )
+    .bind(
+      interior,
+      id,
+      'fixture-interior-file',
+      '/fixtures/interior.webp',
+      'Interior',
+      'Fixture interior',
+      128,
+      100,
+      80,
+    )
+    .run();
+  const gallery = async () =>
+    (await (await request('vehicle-gallery')).json()) as {
+      vehicles: {
+        id: string;
+        description: string | null;
+        air_conditioning: string | null;
+        luggage_space: string | null;
+      }[];
+      photos: { id: string; vehicle_id: string; imageUrl: string }[];
+    };
+  expect((await gallery()).photos).toEqual([]);
+  expect((await gallery()).vehicles.find((v) => v.id === car.id)).toMatchObject(
+    {
+      air_conditioning: null,
+      luggage_space: null,
+    },
+  );
+  expect(
+    (await gallery()).vehicles.find((v) => v.id === car.id)?.description,
+  ).toBeNull();
+  expect((await request('portfolio/image/' + pic)).status).toBe(404);
+  const publish = {
+    action: 'UPDATE_ALBUM',
+    id,
+    title: album.title,
+    description: album.description,
+    category: 'OTHER',
+    published: true,
+    sortOrder: 0,
+  };
+  expect((await request('admin/portfolio', publish, c)).status).toBe(200);
+  const result = await gallery();
+  expect(result.vehicles.find((v) => v.id === car.id)?.description).toBe(
+    album.description,
+  );
+  expect(result.vehicles.find((v) => v.id === car.id)).toMatchObject({
+    air_conditioning: 'AVAILABLE',
+    luggage_space: '2 large suitcases',
+  });
+  expect(result.photos).toEqual([
+    expect.objectContaining({
+      id: pic,
+      vehicle_id: car.id,
+      imageUrl: '/api/v1/portfolio/image/' + pic,
+    }),
+    expect.objectContaining({
+      id: interior,
+      vehicle_id: car.id,
+      imageUrl: '/api/v1/portfolio/image/' + interior,
+    }),
+  ]);
+  expect(JSON.stringify(result)).not.toContain('TESTGAL01');
+  expect(
+    (await request('admin/portfolio', { ...publish, vehicleAc: 'invalid' }, c))
+      .status,
+  ).toBe(400);
+  expect(
+    (
+      await request(
+        'admin/portfolio',
+        { ...publish, vehicleAc: 'NOT_AVAILABLE', vehicleLuggage: '' },
+        c,
+      )
+    ).status,
+  ).toBe(200);
+  expect((await gallery()).vehicles.find((v) => v.id === car.id)).toMatchObject(
+    {
+      air_conditioning: 'NOT_AVAILABLE',
+      luggage_space: null,
+    },
+  );
+  expect(
+    (
+      await request(
+        'admin/portfolio',
+        { ...publish, vehicleAc: '', vehicleLuggage: '  3 bags  ' },
+        c,
+      )
+    ).status,
+  ).toBe(200);
+  expect((await gallery()).vehicles.find((v) => v.id === car.id)).toMatchObject(
+    {
+      air_conditioning: null,
+      luggage_space: '3 bags',
+    },
+  );
+  expect(await (await request('portfolio')).text()).not.toContain(pic);
+  expect(await (await request('portfolio')).text()).not.toContain(interior);
+  expect(
+    (await request('admin/portfolio', { ...publish, published: false }, c))
+      .status,
+  ).toBe(200);
+  expect((await gallery()).photos).toEqual([]);
+  expect(
+    (await gallery()).vehicles.find((v) => v.id === car.id)?.description,
+  ).toBeNull();
+  expect((await gallery()).vehicles.find((v) => v.id === car.id)).toMatchObject(
+    {
+      air_conditioning: null,
+      luggage_space: null,
+    },
+  );
+  expect((await request('portfolio/image/' + pic)).status).toBe(404);
+  expect((await request('admin/portfolio', publish, c)).status).toBe(200);
+  await admin({ ...car, active: false }, c);
+  expect((await gallery()).vehicles.some((v) => v.id === car.id)).toBe(false);
+  expect((await gallery()).photos).toEqual([]);
+  expect((await request('portfolio/image/' + pic)).status).toBe(404);
 }, 30000);

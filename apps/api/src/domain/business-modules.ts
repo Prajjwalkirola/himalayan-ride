@@ -353,6 +353,8 @@ export async function publicModule(env: BookingBindings, req: Request) {
       throw Error('Not eligible');
     }
 
+    if (x.publishConsent !== true)
+      throw Error('Please acknowledge public review moderation.');
     const rating = num(x.rating, 1, 5);
 
     const body = str(x.body, 1500);
@@ -366,13 +368,13 @@ export async function publicModule(env: BookingBindings, req: Request) {
       INSERT INTO customer_reviews (
         booking_id,
         rating,
-        body
+        body,submitted_at
       )
 
       SELECT
         id,
         ?,
-        ?
+        ?,unixepoch()
 
       FROM bookings
 
@@ -911,7 +913,7 @@ export async function adminModule(db: D1Database, x: Record<string, unknown>) {
 
       SET published = ?
 
-      WHERE booking_id = ?
+      WHERE booking_id = ? AND EXISTS (SELECT 1 FROM bookings WHERE id=customer_reviews.booking_id AND status='COMPLETED')
     `,
       )
       .bind(x.published === true ? 1 : 0, id)

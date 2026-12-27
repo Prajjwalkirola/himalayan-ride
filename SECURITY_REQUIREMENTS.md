@@ -41,3 +41,7 @@ The relay accepts signed server-to-server requests only. Validate a pinned HTTPS
 ## Owner booking email navigation
 
 The booking notification uses the already configured customer site origin and links to the fixed /admin path, without query or fragment credentials, customer data or booking identifiers. It never grants access or signs the owner in. Keep the existing server-side owner session, authorization, and CSRF controls unchanged. Escape notification content in the HTML alternative; omit the button if the site configuration is absent or invalid.
+
+### Public fleet gallery and reviews
+
+The public fleet endpoint must not disclose registration numbers, driver details, reservations, contact details or private ImageKit paths. It exposes only active verified vehicles, their published album descriptions, bounded optional air conditioning and luggage specifications, and ready photographs individually published in a published vehicle album. Treat album descriptions and captions as public; never put private notes there. The public image handler repeats the visibility check; vehicle albums must never appear in the photography portfolio. Photo changes require an authenticated owner session. Require publication consent, valid scoped tracking credentials and completed status before inserting a single customer review; only an authenticated owner may publish or hide it. Public reviews contain rating and body only. Owners must remove or avoid publishing personal information in review text or photographs.

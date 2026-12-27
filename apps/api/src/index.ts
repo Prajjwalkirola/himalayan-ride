@@ -239,7 +239,9 @@ app.get('/api/v1/admin/modules', async (c) => {
       db.prepare('SELECT * FROM vehicles'),
       db.prepare('SELECT * FROM tour_packages'),
       db.prepare('SELECT * FROM photo_requests ORDER BY start'),
-      db.prepare('SELECT * FROM customer_reviews'),
+      db.prepare(
+        'SELECT r.*,b.public_reference FROM customer_reviews r JOIN bookings b ON b.id=r.booking_id ORDER BY r.submitted_at DESC,r.booking_id LIMIT 250',
+      ),
       db.prepare(
         'SELECT * FROM contact_inquiries ORDER BY created DESC LIMIT 200',
       ),
@@ -266,13 +268,19 @@ app.post('/api/v1/admin/modules', async (c) => {
     );
   }
 });
+app.get('/api/v1/reviews', async (c) => {
+  const rows = await c.env.DB.prepare(
+    "SELECT r.rating,r.body FROM customer_reviews r JOIN bookings b ON b.id=r.booking_id WHERE r.published=1 AND b.status='COMPLETED' ORDER BY r.submitted_at DESC,r.booking_id LIMIT 100",
+  ).all();
+  return c.json({ reviews: rows.results });
+});
 app.get('/api/v1/catalog', async (c) => {
   const [packages, reviews, vehicles] = await c.env.DB.batch([
     c.env.DB.prepare(
       'SELECT id,title,description,duration,price_paise,auto_quote,pickup,hours,category,image_paths,itinerary,inclusions,exclusions,before_you_go,season_label FROM tour_packages WHERE published=1 AND (visible_from IS NULL OR visible_from <= unixepoch()) AND (visible_until IS NULL OR visible_until > unixepoch()) ORDER BY category,title LIMIT 200',
     ),
     c.env.DB.prepare(
-      'SELECT rating,body FROM customer_reviews WHERE published=1',
+      "SELECT r.rating,r.body FROM customer_reviews r JOIN bookings b ON b.id=r.booking_id WHERE r.published=1 AND b.status='COMPLETED' ORDER BY r.submitted_at DESC,r.booking_id LIMIT 100",
     ),
     c.env.DB.prepare(
       "SELECT id,display_name,passenger_capacity FROM vehicles WHERE status='ACTIVE' AND capacity_status='VERIFIED'",

@@ -1,7 +1,8 @@
 import { BookingAdditions, type AdditionData } from './BookingAdditions';
-import { PublicTurnstile } from './PublicTurnstile';
+import { TripReview, type ReviewStatus } from './TripReview';
 import { useEffect, useState } from 'react';
 type Data = AdditionData & {
+  reviewStatus?: ReviewStatus;
   booking: {
     public_reference: string;
     status: string;
@@ -83,12 +84,7 @@ function downloadDocument(title: string, lines: string[]) {
 export function CustomerTracking() {
   const [data, setData] = useState<Data | null>(null),
     [message, setMessage] = useState('Loading booking…'),
-    [busy, setBusy] = useState(false),
-    [reviewBusy, setReviewBusy] = useState(false),
-    [reviewSent, setReviewSent] = useState(false),
-    [turnstileToken, setTurnstileToken] = useState(''),
-    [verificationReset, setVerificationReset] = useState(0),
-    [reviewMessage, setReviewMessage] = useState('');
+    [busy, setBusy] = useState(false);
   async function load(action?: string, quoteId?: string) {
     setBusy(true);
     try {
@@ -303,70 +299,12 @@ export function CustomerTracking() {
           </article>
         </>
       )}
-      {data?.booking.status === 'COMPLETED' && !reviewSent && (
-        <form
-          className="owner-card"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (reviewBusy || !turnstileToken || reviewSent) return;
-            setReviewBusy(true);
-            const f = new FormData(e.currentTarget),
-              params = new URLSearchParams(location.hash.slice(1));
-            try {
-              const r = await fetch('/api/v1/public/modules', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  action: 'review',
-                  turnstileToken,
-                  reference: params.get('reference'),
-                  token: params.get('token'),
-                  rating: Number(f.get('rating')),
-                  body: f.get('body'),
-                }),
-              });
-              setReviewMessage(
-                r.ok
-                  ? 'Review submitted for moderation.'
-                  : 'Review could not be submitted.',
-              );
-              if (r.ok) setReviewSent(true);
-            } catch {
-              setReviewMessage('Review unavailable');
-            } finally {
-              setReviewBusy(false);
-              setTurnstileToken('');
-              setVerificationReset((n) => n + 1);
-            }
-          }}
-        >
-          <h2>Review your completed trip</h2>
-          <label>
-            Rating
-            <select name="rating">
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Review
-            <textarea name="body" required maxLength={1500} />
-          </label>
-          <PublicTurnstile
-            action="review"
-            onToken={setTurnstileToken}
-            reset={verificationReset}
-          />
-          <button
-            className="button button-gold"
-            disabled={reviewBusy || !turnstileToken}
-          >
-            Submit review
-          </button>
-        </form>
+      {data?.booking.status === 'COMPLETED' && (
+        <TripReview
+          key={data.booking.public_reference}
+          status={data.reviewStatus ?? 'NOT_SUBMITTED'}
+        />
       )}
-      <p role="status">{reviewMessage}</p>
       <a href="/find-booking">Recover tracking link</a> ·{' '}
       <a href="/contact">Contact Laadli Travels</a>
     </section>

@@ -1,50 +1,21 @@
 ---
-import { ArrowRight } from 'lucide-react';
-import { business } from '../config/business';
 import Page from '../layouts/Page.astro';
+import { VehicleGallery } from '../features/VehicleGallery';
+const metadata = {
+  title: 'Our vehicles',
+  description:
+    'Explore our driver-operated fleet for comfortable journeys across Uttarakhand.',
+  seoTitle: 'Taxi & Driver-Operated Car Hire in Bhimtal and Nainital',
+  seoDescription:
+    'Explore Laadli Travels vehicles and passenger capacities for driver-operated taxi rides, sightseeing and outstation trips in Uttarakhand.',
+  image: '/images/ride-vehicle.webp',
+};
 ---
 
-<Page
-  seoTitle="Innova Crysta Taxi in Bhimtal & Nainital"
-  seoDescription="Arrange a driver-operated Toyota Innova Crysta for sightseeing, family travel, station transfers and outstation trips from Bhimtal or Nainital."
-  image="/images/ride-vehicle.webp"
-  title={business.vehicle}
-  description="Explore the vehicle for Laadli Travels’s driver-operated journeys in and around Uttarakhand."
->
-  <div class="route-detail">
-    <figure class="route-image">
-      <img
-        src="/images/ride-vehicle.webp"
-        srcset="/images/ride-vehicle-small.webp 720w, /images/ride-vehicle.webp 1116w"
-        sizes="(max-width: 760px) 94vw, 52vw"
-        width="1116"
-        height="566"
-        alt="Illustrative white Toyota Innova Crysta parked beside a lake"
-      />
-      <figcaption>
-        Vehicle illustration. Owner-approved vehicle and interior photographs
-        are pending.
-      </figcaption>
-    </figure>
-    <div class="prose">
-      <h2>Vehicle details</h2>
-      <dl class="spec-list">
-        <div><dt>Model</dt><dd>{business.vehicle}</dd></div>
-        <div><dt>Service</dt><dd>Car hire with driver</dd></div>
-        <div>
-          <dt>Registered seats and passenger limit</dt><dd>
-            Pending verification. The passenger limit excludes the driver.
-          </dd>
-        </div>
-        <div>
-          <dt>Air conditioning and luggage</dt><dd>
-            Confirm equipment and luggage space with the owner for your trip.
-          </dd>
-        </div>
-      </dl>
-      <a class="button button-gold" href="/booking"
-        >Plan a ride <ArrowRight size={18} aria-hidden="true" /></a
-      >
-    </div>
-  </div>
+<Page {...metadata}>
+  <VehicleGallery client:load />
+  <p class="notice">
+    Vehicles are assigned by the owner according to trip dates, passenger
+    requirements and availability.
+  </p>
 </Page>

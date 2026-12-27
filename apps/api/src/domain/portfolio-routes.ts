@@ -14,6 +14,7 @@ import {
   updatePortfolioPhoto,
   deletePortfolioPhoto,
   publicPortfolio,
+  publicVehicleGallery,
   portfolioImage,
   type PortfolioBindings,
 } from './portfolio';
@@ -229,6 +230,10 @@ router.post('/api/v1/admin/portfolio/replace', async (c) => {
 router.get('/api/v1/admin/portfolio/image/:id', async (c) => {
   return portfolioImage(c.env, c.req.param('id'), true);
 });
+
+router.get('/api/v1/vehicle-gallery', async (c) =>
+  c.json(await publicVehicleGallery(c.env)),
+);
 
 router.get('/api/v1/portfolio', async (c) => {
   return c.json(await publicPortfolio(c.env, c.req.query('featured') === '1'));

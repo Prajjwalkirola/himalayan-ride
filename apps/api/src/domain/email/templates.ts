@@ -397,12 +397,12 @@ export function createEmailTemplate(
         message:
           'We hope you enjoyed your journey with ' +
           'Laadli Travels. Thank you for trusting us ' +
-          'with your travel arrangements.',
+          'with your travel arrangements. Please share your experience using the private booking link below. Your feedback helps us improve.',
 
         statusLabel: 'Completed',
         statusColor: '#258353',
 
-        buttonLabel: 'View My Booking',
+        buttonLabel: 'Rate Your Journey',
       };
 
     // --------------------------------------------------

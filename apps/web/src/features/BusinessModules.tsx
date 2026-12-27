@@ -3,6 +3,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 type Row = {
   id?: string;
   booking_id?: string;
+  public_reference?: string;
+  submitted_at?: number | null;
   display_name?: string;
   registration_number?: string;
   preferred_driver_id?: string;
@@ -727,8 +729,21 @@ export function AdminModules({ mode }: { mode: string }) {
             (data.reviews || []).map((r: Row) => (
               <article className="owner-card" key={r.booking_id}>
                 <p>
-                  {r.rating}/5 · {r.body}
+                  <strong>
+                    {r.rating}/5 ·{' '}
+                    {r.published ? 'Published' : 'Awaiting approval'}
+                  </strong>
                 </p>
+                <p>
+                  {r.public_reference}{' '}
+                  {r.submitted_at ? ' · ' + date(r.submitted_at) : ''}
+                </p>
+                <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  {r.body}
+                </p>
+                {!r.published && (
+                  <p>Check for personal information before publishing.</p>
+                )}
                 <button
                   disabled={busy}
                   onClick={() =>

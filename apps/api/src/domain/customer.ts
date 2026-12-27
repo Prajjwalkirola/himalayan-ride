@@ -366,6 +366,14 @@ export async function customerRequest(env: MailBindings, request: Request) {
     driver_phone: assignment?.driver_phone ?? null,
   };
 
+  const review =
+    booking.status === 'COMPLETED'
+      ? await env.DB.prepare(
+          'SELECT published FROM customer_reviews WHERE booking_id=?',
+        )
+          .bind(booking.id)
+          .first<{ published: number }>()
+      : null;
   const additions = await bookingAdditions(env.DB, booking.id);
   return {
     status: 200 as const,
@@ -376,6 +384,11 @@ export async function customerRequest(env: MailBindings, request: Request) {
       quote,
       payments: payments.results,
       additions,
+      reviewStatus: review
+        ? review.published === 1
+          ? 'PUBLISHED'
+          : 'SUBMITTED'
+        : 'NOT_SUBMITTED',
       canRequestAddition: canRequestAddition(
         booking.status,
         booking.requested_start,

@@ -12,3 +12,7 @@ After local Phase 2 verification, select and benchmark owner authentication with
 ### Follow-up acceptance: booking additions
 
 Migration 0011 and the scoped tracking/owner request flows add customer-requested extras without changing reservations or payments. Test duplicate requests, unauthorized access, cancellation/pickup cutoffs, owner-only review, retryable owner mail, and responsive tracking/recovery UI. The existing listed-fare confirmation and separate recipient address requests remain separate work.
+
+### Fleet collection and feedback (migration 0016)
+
+Reuse the existing ImageKit portfolio store with vehicle-linked albums isolated from photography. Keep photos non-clickable and ordered by owner-defined sort order, within a separate carousel for each vehicle. Display only owner-approved vehicle features from published album descriptions. Migration 0017 adds optional structured AC and luggage fields to vehicle albums; existing data remains unchanged. Passenger capacity remains sourced from the verified roster. Test blank values, draft visibility, authentication and server-side validation. Add an owner-moderated, completed-trip review form to private tracking; display approved reviews only. Validate public projections, photo visibility, completed-trip consent and duplicate submissions, moderation authorization, mobile layout and the existing completion email. No additional hosting or mail provider.

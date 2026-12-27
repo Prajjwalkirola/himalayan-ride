@@ -6,6 +6,7 @@ import {
   signedImageUrl,
   type ImageKitBindings,
 } from './imagekit';
+import { idSchema } from '@himalayan/validation/reservation';
 
 export type PortfolioBindings = ImageKitBindings & {
   DB: D1Database;
@@ -46,6 +47,12 @@ function cleanText(value: unknown, max: number, required = false): string {
   return text;
 }
 
+function vehicleAc(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  if (value === 'AVAILABLE' || value === 'NOT_AVAILABLE') return value;
+  throw new PortfolioError('Invalid air conditioning value.');
+}
+
 function identifier(value: unknown): string {
   if (
     typeof value !== 'string' ||
@@ -84,7 +91,7 @@ function order(value: unknown): number {
 // ======================================================
 
 export async function portfolioOverview(env: PortfolioBindings) {
-  const [albums, photos, storage] = await Promise.all([
+  const [albums, photos, storage, vehicles] = await Promise.all([
     env.DB.prepare(
       `
       SELECT *
@@ -107,6 +114,9 @@ export async function portfolioOverview(env: PortfolioBindings) {
       FROM portfolio_storage_usage
     `,
     ).first(),
+    env.DB.prepare(
+      'SELECT id,display_name,registration_number,status,capacity_status FROM vehicles ORDER BY display_name,id',
+    ).all(),
   ]);
 
   return {
@@ -114,6 +124,7 @@ export async function portfolioOverview(env: PortfolioBindings) {
     albums: albums.results,
     photos: photos.results,
     storage,
+    vehicles: vehicles.results,
   };
 }
 
@@ -134,17 +145,41 @@ export async function createAlbum(
     throw new PortfolioError('Invalid album category.');
   }
 
+  const vehicleId =
+    input.vehicleId == null || input.vehicleId === '' ? null : input.vehicleId;
+  if (vehicleId !== null) {
+    if (!idSchema.safeParse(vehicleId).success || category !== 'OTHER')
+      throw new PortfolioError('Invalid vehicle album.');
+    if (
+      !(await env.DB.prepare(
+        "SELECT id FROM vehicles WHERE id=? AND status<>'RETIRED'",
+      )
+        .bind(vehicleId)
+        .first())
+    )
+      throw new PortfolioError('Vehicle not found.', 404);
+    if (
+      await env.DB.prepare('SELECT id FROM portfolio_albums WHERE vehicle_id=?')
+        .bind(vehicleId)
+        .first()
+    )
+      throw new PortfolioError('This vehicle already has a photo album.', 409);
+  }
+  const ac = vehicleAc(input.vehicleAc);
+  const luggage = cleanText(input.vehicleLuggage, 120) || null;
+  if (vehicleId === null && (ac !== null || luggage !== null))
+    throw new PortfolioError('Specifications require a vehicle album.');
   const id = crypto.randomUUID();
 
   await env.DB.prepare(
     `
     INSERT INTO portfolio_albums (
-      id, title, description, category
+      id, title, description, category, vehicle_id, vehicle_ac, vehicle_luggage
     )
-    VALUES (?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `,
   )
-    .bind(id, title, description, category)
+    .bind(id, title, description, category, vehicleId, ac, luggage)
     .run();
 
   return { id, status: 'CREATED' };
@@ -167,6 +202,21 @@ export async function updateAlbum(
     throw new PortfolioError('Invalid album category.');
   }
 
+  const setAc = Object.hasOwn(input, 'vehicleAc');
+  const setLuggage = Object.hasOwn(input, 'vehicleLuggage');
+  const ac = vehicleAc(input.vehicleAc);
+  const luggage = cleanText(input.vehicleLuggage, 120) || null;
+  if (ac !== null || luggage !== null) {
+    const album = await env.DB.prepare(
+      'SELECT vehicle_id FROM portfolio_albums WHERE id=?',
+    )
+      .bind(id)
+      .first<{ vehicle_id: string | null }>();
+    if (!album) throw new PortfolioError('Album not found.', 404);
+    if (!album.vehicle_id)
+      throw new PortfolioError('Specifications require a vehicle album.');
+  }
+
   const result = await env.DB.prepare(
     `
     UPDATE portfolio_albums
@@ -175,6 +225,8 @@ export async function updateAlbum(
         category = ?,
         published = ?,
         sort_order = ?,
+        vehicle_ac = CASE WHEN ?=1 THEN ? ELSE vehicle_ac END,
+        vehicle_luggage = CASE WHEN ?=1 THEN ? ELSE vehicle_luggage END,
         updated_at = unixepoch()
     WHERE id = ?
   `,
@@ -185,6 +237,10 @@ export async function updateAlbum(
       category,
       flag(input.published),
       order(input.sortOrder ?? 0),
+      Number(setAc),
+      ac,
+      Number(setLuggage),
+      luggage,
       id,
     )
     .run();
@@ -492,7 +548,7 @@ export async function publicPortfolio(
     `
     SELECT id, title, description, category, sort_order
     FROM portfolio_albums
-    WHERE published = 1
+    WHERE published = 1 AND vehicle_id IS NULL
     ORDER BY sort_order, created_at DESC
     LIMIT 100
   `,
@@ -515,6 +571,7 @@ export async function publicPortfolio(
     WHERE p.status = 'READY'
       AND p.published = 1
       AND a.published = 1
+      AND a.vehicle_id IS NULL
       AND (? = 0 OR p.featured = 1)
     ORDER BY p.sort_order, p.created_at DESC
     LIMIT ?
@@ -528,6 +585,32 @@ export async function publicPortfolio(
     photos: photos.results.map((photo) => ({
       ...photo,
       imageUrl: `/api/v1/portfolio/image/${photo.id}`,
+    })),
+  };
+}
+
+export async function publicVehicleGallery(env: PortfolioBindings) {
+  const [vehicles, photos] = await env.DB.batch<Record<string, unknown>>([
+    env.DB.prepare(`
+      SELECT v.id,v.display_name,v.passenger_capacity,a.description AS description,
+        a.vehicle_ac AS air_conditioning,a.vehicle_luggage AS luggage_space
+      FROM vehicles v LEFT JOIN portfolio_albums a ON a.vehicle_id=v.id AND a.published=1
+      WHERE v.status='ACTIVE' AND v.capacity_status='VERIFIED'
+      ORDER BY coalesce(a.sort_order,100001),v.display_name,v.id LIMIT 100
+    `),
+    env.DB.prepare(`
+      SELECT p.id,a.vehicle_id,p.title,p.alt_text,p.width,p.height
+      FROM portfolio_photos p JOIN portfolio_albums a ON a.id=p.album_id JOIN vehicles v ON v.id=a.vehicle_id
+      WHERE p.status='READY' AND p.published=1 AND a.published=1 AND v.status='ACTIVE' AND v.capacity_status='VERIFIED'
+        AND v.id IN (SELECT vv.id FROM vehicles vv LEFT JOIN portfolio_albums aa ON aa.vehicle_id=vv.id AND aa.published=1 WHERE vv.status='ACTIVE' AND vv.capacity_status='VERIFIED' ORDER BY coalesce(aa.sort_order,100001),vv.display_name,vv.id LIMIT 100)
+      ORDER BY a.sort_order,p.sort_order,p.created_at DESC,p.id LIMIT 300
+    `),
+  ]);
+  return {
+    vehicles: vehicles?.results ?? [],
+    photos: (photos?.results ?? []).map((p) => ({
+      ...p,
+      imageUrl: '/api/v1/portfolio/image/' + p.id,
     })),
   };
 }
@@ -555,6 +638,7 @@ export async function portfolioImage(
         ? = 1 OR (
           p.published = 1
           AND a.published = 1
+          AND (a.vehicle_id IS NULL OR EXISTS (SELECT 1 FROM vehicles v WHERE v.id=a.vehicle_id AND v.status='ACTIVE' AND v.capacity_status='VERIFIED'))
         )
       )
   `,

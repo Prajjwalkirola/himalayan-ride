@@ -285,6 +285,7 @@ export function OwnerInbox() {
               'Promotions',
               'Calendar',
               'Vehicles',
+              'Car photos',
               'Drivers',
               'Payments',
               'Notifications',
@@ -706,7 +707,10 @@ export function OwnerInbox() {
             'Inquiries',
           ].includes(tab) && <AdminModules key={tab} mode={tab} />}
           {tab === 'Drivers' && <DriverCalendar />}
-          {tab === 'Portfolio' && <PortfolioManager />}
+          {tab === 'Portfolio' && <PortfolioManager key="photography" />}
+          {tab === 'Car photos' && (
+            <PortfolioManager key="cars" vehiclePhotos />
+          )}
           {tab === 'Payments' && (
             <>
               <h2>Recent offline payment records</h2>

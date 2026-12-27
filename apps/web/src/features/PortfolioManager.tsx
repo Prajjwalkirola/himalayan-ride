@@ -2,12 +2,39 @@ import { useEffect, useState, useRef } from 'react';
 
 type Album = {
   id: string;
+  vehicle_id?: string | null;
+  vehicle_ac?: 'AVAILABLE' | 'NOT_AVAILABLE' | null;
+  vehicle_luggage?: string | null;
   title: string;
   description: string;
   category: string;
   published: number;
   sort_order: number;
 };
+
+function VehicleSpecificationInputs({ album }: { album?: Album }) {
+  return (
+    <>
+      <label>
+        Air conditioning
+        <select name="vehicleAc" defaultValue={album?.vehicle_ac ?? ''}>
+          <option value="">Not specified</option>
+          <option value="AVAILABLE">Available</option>
+          <option value="NOT_AVAILABLE">Not available</option>
+        </select>
+      </label>
+      <label>
+        Luggage space
+        <input
+          name="vehicleLuggage"
+          defaultValue={album?.vehicle_luggage ?? ''}
+          maxLength={120}
+          placeholder="e.g. 2 large suitcases and 1 small bag"
+        />
+      </label>
+    </>
+  );
+}
 
 type Photo = {
   id: string;
@@ -21,10 +48,19 @@ type Photo = {
   sort_order: number;
 };
 
+type Vehicle = {
+  id: string;
+  display_name: string;
+  registration_number: string | null;
+  status: string;
+  capacity_status: string;
+};
+
 type Overview = {
   configured: boolean;
   albums: Album[];
   photos: Photo[];
+  vehicles?: Vehicle[];
   storage: {
     used_bytes: number;
     limit_bytes: number;
@@ -119,7 +155,9 @@ function CategoryOptions() {
   );
 }
 
-export function PortfolioManager() {
+export function PortfolioManager({
+  vehiclePhotos = false,
+}: { vehiclePhotos?: boolean } = {}) {
   const [data, setData] = useState<Overview | null>(null);
   const [albumId, setAlbumId] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -160,12 +198,18 @@ export function PortfolioManager() {
   async function load() {
     const result: Overview = await request();
 
-    setData(result);
+    const albums = result.albums.filter(
+      (a) => Boolean(a.vehicle_id) === vehiclePhotos,
+    );
+    const albumIds = new Set(albums.map((a) => a.id));
+    setData({
+      ...result,
+      albums,
+      photos: result.photos.filter((p) => albumIds.has(p.album_id)),
+    });
 
     setAlbumId((previous) =>
-      result.albums.some((a) => a.id === previous)
-        ? previous
-        : (result.albums[0]?.id ?? ''),
+      albums.some((a) => a.id === previous) ? previous : (albums[0]?.id ?? ''),
     );
   }
 
@@ -286,7 +330,18 @@ export function PortfolioManager() {
   const isPublic = (p: Photo) =>
     p.status === 'READY' &&
     Boolean(p.published) &&
-    albums.some((a) => a.id === p.album_id && a.published);
+    albums.some(
+      (a) =>
+        a.id === p.album_id &&
+        a.published &&
+        (!a.vehicle_id ||
+          data?.vehicles?.some(
+            (v) =>
+              v.id === a.vehicle_id &&
+              v.status === 'ACTIVE' &&
+              v.capacity_status === 'VERIFIED',
+          )),
+    );
   const visible = photos.filter(
     (p) =>
       (albumFilter === 'ALL' || p.album_id === albumFilter) &&
@@ -304,7 +359,7 @@ export function PortfolioManager() {
   return (
     <section className="owner-workspace portfolio-manager">
       <div className="owner-toolbar">
-        <h2>Photography portfolio</h2>
+        <h2>{vehiclePhotos ? 'Car photos' : 'Photography portfolio'}</h2>
 
         <button
           className="button button-outline"
@@ -324,6 +379,19 @@ export function PortfolioManager() {
       ) : (
         <>
           {!data.configured && <p>Image storage is not configured.</p>}
+          {vehiclePhotos && (
+            <p>
+              Create one photo album for each vehicle. Upload real exterior,
+              interior and luggage photos. Publish the album and the individual
+              photos. Crop or blur number plates and people unless you have
+              permission to publish them. Car names come from Vehicles. Set the
+              album display order to arrange the vehicle sections. Every
+              published photo appears in that vehicle’s own carousel, in photo
+              display order. The first photo is its cover. The description and
+              photo captions and specifications are public when published;
+              include only verified features, not private notes.
+            </p>
+          )}
 
           <div className="owner-stats">
             <div className="owner-card">
@@ -338,16 +406,7 @@ export function PortfolioManager() {
 
             <div className="owner-card">
               <small>Published photographs</small>
-              <h2>
-                {
-                  photos.filter(
-                    (p) =>
-                      p.published &&
-                      p.status === 'READY' &&
-                      albums.some((a) => a.id === p.album_id && a.published),
-                  ).length
-                }
-              </h2>
+              <h2>{photos.filter(isPublic).length}</h2>
             </div>
           </div>
 
@@ -371,28 +430,67 @@ export function PortfolioManager() {
                 action: 'CREATE_ALBUM',
                 title: form.get('title'),
                 description: form.get('description'),
-                category: form.get('category'),
+                category: vehiclePhotos ? 'OTHER' : form.get('category'),
+                ...(vehiclePhotos
+                  ? {
+                      vehicleId: form.get('vehicleId'),
+                      vehicleAc: form.get('vehicleAc'),
+                      vehicleLuggage: form.get('vehicleLuggage'),
+                    }
+                  : {}),
               });
             }}
           >
-            <h3>Create album</h3>
+            <h3>{vehiclePhotos ? 'Create vehicle album' : 'Create album'}</h3>
 
             <label>
               Album name
               <input name="title" maxLength={120} required />
             </label>
 
-            <label>
-              Category
-              <select name="category">
-                <CategoryOptions />
-              </select>
-            </label>
+            {vehiclePhotos ? (
+              <label>
+                Vehicle
+                <select name="vehicleId" required>
+                  <option value="">Select vehicle</option>
+                  {(data.vehicles ?? [])
+                    .filter(
+                      (v) =>
+                        v.status !== 'RETIRED' &&
+                        !albums.some((a) => a.vehicle_id === v.id),
+                    )
+                    .map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.display_name} · {v.registration_number ?? v.id}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : (
+              <label>
+                Category
+                <select name="category">
+                  <CategoryOptions />
+                </select>
+              </label>
+            )}
 
             <label>
-              Description
-              <textarea name="description" maxLength={2000} />
+              {vehiclePhotos
+                ? 'Public vehicle features / description'
+                : 'Description'}
+              <textarea
+                name="description"
+                maxLength={2000}
+                placeholder={
+                  vehiclePhotos
+                    ? 'e.g. verified comfort and interior features'
+                    : undefined
+                }
+              />
             </label>
+
+            {vehiclePhotos && <VehicleSpecificationInputs />}
 
             <button className="button button-gold" disabled={busy}>
               Create album
@@ -551,7 +649,13 @@ export function PortfolioManager() {
                   id: a.id,
                   title: f.get('title'),
                   description: f.get('description'),
-                  category: f.get('category'),
+                  category: vehiclePhotos ? 'OTHER' : f.get('category'),
+                  ...(vehiclePhotos
+                    ? {
+                        vehicleAc: f.get('vehicleAc'),
+                        vehicleLuggage: f.get('vehicleLuggage'),
+                      }
+                    : {}),
                   published: f.has('published'),
                   sortOrder: Number(f.get('sortOrder')),
                 });
@@ -567,21 +671,33 @@ export function PortfolioManager() {
                 />
               </label>
 
-              <label>
-                Category
-                <select name="category" defaultValue={a.category}>
-                  <CategoryOptions />
-                </select>
-              </label>
+              {vehiclePhotos ? (
+                <p>
+                  <strong>Vehicle:</strong>{' '}
+                  {(data.vehicles ?? []).find((v) => v.id === a.vehicle_id)
+                    ?.display_name ?? 'Unavailable vehicle'}
+                </p>
+              ) : (
+                <label>
+                  Category
+                  <select name="category" defaultValue={a.category}>
+                    <CategoryOptions />
+                  </select>
+                </label>
+              )}
 
               <label>
-                Description
+                {vehiclePhotos
+                  ? 'Public vehicle features / description'
+                  : 'Description'}
                 <textarea
                   name="description"
                   defaultValue={a.description}
                   maxLength={2000}
                 />
               </label>
+
+              {vehiclePhotos && <VehicleSpecificationInputs album={a} />}
 
               <label>
                 Display order
@@ -687,7 +803,7 @@ export function PortfolioManager() {
                     title: f.get('title'),
                     altText: f.get('altText'),
                     published: f.has('published'),
-                    featured: f.has('featured'),
+                    featured: !vehiclePhotos && f.has('featured'),
                     sortOrder: Number(f.get('sortOrder')),
                   });
                 }}
@@ -726,11 +842,13 @@ export function PortfolioManager() {
                 <label>
                   Album
                   <select name="albumId" defaultValue={p.album_id}>
-                    {albums.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.title}
-                      </option>
-                    ))}
+                    {albums
+                      .filter((a) => !vehiclePhotos || a.id === p.album_id)
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.title}
+                        </option>
+                      ))}
                   </select>
                 </label>
 
@@ -754,14 +872,16 @@ export function PortfolioManager() {
                   Publish photograph
                 </label>
 
-                <label className="owner-check">
-                  <input
-                    name="featured"
-                    type="checkbox"
-                    defaultChecked={Boolean(p.featured)}
-                  />
-                  Feature on homepage
-                </label>
+                {!vehiclePhotos && (
+                  <label className="owner-check">
+                    <input
+                      name="featured"
+                      type="checkbox"
+                      defaultChecked={Boolean(p.featured)}
+                    />
+                    Feature on homepage
+                  </label>
+                )}
 
                 <button
                   className="button button-gold"
