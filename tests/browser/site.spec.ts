@@ -104,9 +104,15 @@ test('opens and dismisses the mobile menu by keyboard', async ({ page }) => {
     })
     .click();
 
+  // Navigation must work even when a fresh test database has no vehicles.
+  // The fleet-gallery browser tests exercise actual vehicle headings and
+  // photo carousels using explicit, isolated API fixtures.
+  await expect(page).toHaveURL(/\/vehicle\/?$/);
   await expect(
     page.getByRole('heading', {
-      name: 'Toyota Innova Crysta',
+      level: 1,
+      name: 'Our vehicles',
+      exact: true,
     }),
   ).toBeVisible();
 });

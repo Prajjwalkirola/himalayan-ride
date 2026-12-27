@@ -4,11 +4,18 @@ packages:
 
 overrides:
   '@esbuild-kit/core-utils>esbuild': 0.25.12
-  # Remove when the SVG toolchain declares a patched css-what range.
+  # Scoped SVG toolchain overrides. css-select 7 uses the domutils 4 family.
+  # Remove once upstream declares secure, compatible dependency ranges.
   'svgo@4.1.0>css-what': 8.1.0
-  'css-select@6.0.0>css-what': 8.1.0
+  'svgo@4.1.0>css-select': 7.0.0
+  'css-select@7.0.0>css-what': 8.1.0
+  'css-select@7.0.0>domutils': 4.1.2
 
 onlyBuiltDependencies:
   - esbuild
   - sharp
   - workerd
+
+allowBuilds:
+  esbuild: set this to true or false
+  workerd: set this to true or false
